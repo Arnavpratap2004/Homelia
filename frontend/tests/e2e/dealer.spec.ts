@@ -32,7 +32,7 @@ test('dealer portal shows the tier, navigates sections and sends a quote request
     await expect(page.getByRole('heading', { name: 'Silver partner' })).toBeVisible();
     await expect(page.getByText('₹6,50,000')).toBeVisible();
 
-    const sections = page.getByRole('navigation', { name: 'Dealer sections' });
+    const sections = page.getByRole('navigation', { name: 'Dealer portal sections' });
     await sections.getByRole('button', { name: 'Partner program' }).click();
     await expect(page.getByRole('button', { name: 'Partner program' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText('₹8.5 lakh to reach Gold')).toBeVisible();
@@ -62,7 +62,7 @@ test('dealer portal fits a phone and Escape closes the menu and panels', async (
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await page.getByRole('navigation', { name: 'Dealer sections' }).getByRole('button', { name: 'Quotations' }).click();
+    await page.getByRole('navigation', { name: 'Dealer portal sections' }).getByRole('button', { name: 'Quotations' }).click();
     await expect(page.getByRole('button', { name: 'Convert to order' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 

@@ -391,6 +391,10 @@ export const invoicesApi = {
         return apiRequest(`/invoices/my-invoices${query ? `?${query}` : ''}`);
     },
 
+    async getById(id: string): Promise<ApiResponse<unknown>> {
+        return apiRequest(`/invoices/${encodeURIComponent(id)}`);
+    },
+
     async download(id: string): Promise<ApiResponse<unknown>> {
         // This likely returns a blob or similar, but for now we follow the wrapper pattern
         // The actual implementation might need window.open or blob handling

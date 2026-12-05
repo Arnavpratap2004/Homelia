@@ -9,7 +9,12 @@ const accounts = {
     RETAIL_CUSTOMER: { label: 'Personal', description: 'Save finishes and track your orders.', intro: 'Access your saved finishes and orders.', icon: User, testId: 'portal-retail' },
     B2B_CUSTOMER: { label: 'Business', description: 'Order laminates for your company or projects.', intro: 'Manage laminate orders for your company or projects.', icon: BriefcaseBusiness, testId: 'portal-b2b' },
 };
-const customerOptions = ['RETAIL_CUSTOMER', 'B2B_CUSTOMER'] as const;
+const customerOptions = ['RETAIL_CUSTOMER'] as const;
+// Business and dealer accounts sign in on their own pages
+const portalLinks = [
+    { id: 'B2B', to: '/business/login', label: 'Business account', description: accounts.B2B_CUSTOMER.description, icon: BriefcaseBusiness, testId: 'portal-b2b' },
+    { id: 'DEALER', to: '/dealer/login', label: 'Dealer account', description: 'View dealer pricing and check inventory.', icon: Store, testId: 'portal-dealer' },
+] as const;
 type AccountType = keyof typeof accounts;
 
 function destination(role: string, returnToCheckout: boolean) {
@@ -17,11 +22,11 @@ function destination(role: string, returnToCheckout: boolean) {
     return role === 'ADMIN' ? '/admin' : role === 'DEALER' ? '/dealer' : '/dashboard';
 }
 
-function LoginFlow({ returnToCheckout }: { returnToCheckout: boolean }) {
+function LoginFlow({ returnToCheckout, createBusiness }: { returnToCheckout: boolean; createBusiness: boolean }) {
     const navigate = useNavigate();
     const { login, logout, register, user, isLoading: authLoading } = useAuth();
-    const [account, setAccount] = useState<AccountType | null>(returnToCheckout ? 'RETAIL_CUSTOMER' : null);
-    const [creating, setCreating] = useState(false);
+    const [account, setAccount] = useState<AccountType | null>(returnToCheckout ? 'RETAIL_CUSTOMER' : createBusiness ? 'B2B_CUSTOMER' : null);
+    const [creating, setCreating] = useState(createBusiness);
     const [showPassword, setShowPassword] = useState(false);
     const [showRecovery, setShowRecovery] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -129,16 +134,18 @@ function LoginFlow({ returnToCheckout }: { returnToCheckout: boolean }) {
                                         </li>
                                     );
                                 })}
-                                <li>
-                                    <Link to="/dealer/login" className="login-choice" data-testid="portal-dealer" aria-labelledby="login-title-DEALER" aria-describedby="login-desc-DEALER">
-                                        <span className="login-choice-icon"><Store aria-hidden="true" /></span>
-                                        <span className="login-choice-copy">
-                                            <strong id="login-title-DEALER">Dealer account</strong>
-                                            <span id="login-desc-DEALER">View dealer pricing and check inventory.</span>
-                                        </span>
-                                        <ArrowRight className="login-choice-arrow" aria-hidden="true" />
-                                    </Link>
-                                </li>
+                                {portalLinks.map(({ id, to, label, description, icon: Icon, testId }) => (
+                                    <li key={id}>
+                                        <Link to={to} className="login-choice" data-testid={testId} aria-labelledby={`login-title-${id}`} aria-describedby={`login-desc-${id}`}>
+                                            <span className="login-choice-icon"><Icon aria-hidden="true" /></span>
+                                            <span className="login-choice-copy">
+                                                <strong id={`login-title-${id}`}>{label}</strong>
+                                                <span id={`login-desc-${id}`}>{description}</span>
+                                            </span>
+                                            <ArrowRight className="login-choice-arrow" aria-hidden="true" />
+                                        </Link>
+                                    </li>
+                                ))}
                             </ul>
                             <div className="login-staff">
                                 <Shield aria-hidden="true" />
@@ -180,7 +187,9 @@ function LoginFlow({ returnToCheckout }: { returnToCheckout: boolean }) {
                             {canRegister && (
                                 <div className="login-switch">
                                     <span>{creating ? 'Already have an account?' : 'New to Homelia?'}</span>
-                                    <button type="button" className="login-text-link" disabled={submitting} onClick={() => changeMode(!creating)}><span>{creating ? 'Back to sign-in' : `Create a ${track} account`}</span></button>
+                                    {creating && account === 'B2B_CUSTOMER'
+                                        ? <Link to="/business/login" className="login-text-link"><span>Sign in to your business account</span></Link>
+                                        : <button type="button" className="login-text-link" disabled={submitting} onClick={() => changeMode(!creating)}><span>{creating ? 'Back to sign-in' : `Create a ${track} account`}</span></button>}
                                 </div>
                             )}
                         </>
@@ -195,5 +204,6 @@ function LoginFlow({ returnToCheckout }: { returnToCheckout: boolean }) {
 export default function Login() {
     const [params] = useSearchParams();
     const returnToCheckout = params.get('next') === 'checkout';
-    return <LoginFlow key={returnToCheckout ? 'checkout' : 'account'} returnToCheckout={returnToCheckout} />;
+    const createBusiness = !returnToCheckout && params.get('create') === 'business';
+    return <LoginFlow key={returnToCheckout ? 'checkout' : createBusiness ? 'business' : 'account'} returnToCheckout={returnToCheckout} createBusiness={createBusiness} />;
 }

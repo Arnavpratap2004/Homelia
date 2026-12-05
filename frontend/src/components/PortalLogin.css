@@ -247,6 +247,15 @@
 .portal-login-spinner { width: 1.125rem; height: auto; animation: portal-login-spin 1s linear infinite; }
 @keyframes portal-login-spin { to { transform: rotate(360deg); } }
 
+/* Centred layout (business sign-in) */
+.portal-login--centered .portal-login-back { right: auto; left: clamp(1.5rem, 3vw, 2.5rem); }
+.portal-login--centered .portal-login-back:hover svg { transform: translateX(-3px); }
+.portal-login--centered .portal-login-content { justify-self: center; max-width: 25rem; }
+.portal-login--centered .portal-login-content > :is(h1, .portal-login-intro, .portal-login-note) { text-align: center; }
+.portal-login--centered .portal-login-switch { display: flex; width: fit-content; margin-inline: auto; }
+.portal-login-forgot-row { display: flex; justify-content: flex-end; }
+.portal-login-forgot-row .portal-login-forgot { text-decoration: underline; text-underline-offset: .2em; }
+.portal-login--business .portal-login-image { object-position: 50% 45%; }
 @media (max-width: 800px) {
     .portal-login { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .portal-login-photo { height: clamp(11rem, 40vw, 16rem); border-right: 0; border-bottom: 2px solid var(--pl-gold); }
@@ -255,6 +264,7 @@
     .portal-login-logo { width: 7rem; }
     .portal-login-panel { align-items: start; padding: 4.5rem var(--store-gutter) 3rem; }
     .portal-login-back { top: .75rem; right: var(--store-gutter); }
+    .portal-login--centered .portal-login-back { right: auto; left: var(--store-gutter); }
     .portal-login-content { margin-inline: auto; }
 }
 

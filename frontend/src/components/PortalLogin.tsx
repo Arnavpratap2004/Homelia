@@ -1,14 +1,19 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { editorialImage, highPriority } from '../data/storefront';
 import './PortalLogin.css';
 
 interface PortalLoginProps {
-    role: 'ADMIN' | 'DEALER';
-    /** Dashboard root, e.g. "/admin". The sign-in page lives at `${home}/login`. */
+    role: 'ADMIN' | 'DEALER' | 'B2B_CUSTOMER';
+    /** Dashboard root, e.g. "/admin". */
     home: string;
+    /** Path of this sign-in page. Defaults to `${home}/login`. */
+    loginPath?: string;
+    /** "split" puts the back link top right; "centered" centres the heading and puts the back link top left. */
+    layout?: 'split' | 'centered';
+    switchLabel?: string;
     heading: string;
     intro: string;
     emailLabel: string;
@@ -21,12 +26,12 @@ interface PortalLoginProps {
 }
 
 // Send people back to the dashboard page they were trying to open, if any
-function returnPath(state: unknown, home: string) {
+function returnPath(state: unknown, home: string, loginPath: string) {
     const from = (state as { from?: { pathname?: string } } | null)?.from?.pathname;
-    return from && from.startsWith(home) && from !== `${home}/login` ? from : home;
+    return from && from.startsWith(home) && from !== loginPath ? from : home;
 }
 
-export default function PortalLogin({ role, home, heading, intro, emailLabel, emailPlaceholder, submitLabel, wrongRoleMessage, recovery, photo, footer }: PortalLoginProps) {
+export default function PortalLogin({ role, home, loginPath = `${home}/login`, layout = 'split', switchLabel = 'Choose a different account', heading, intro, emailLabel, emailPlaceholder, submitLabel, wrongRoleMessage, recovery, photo, footer }: PortalLoginProps) {
     const navigate = useNavigate();
     const location = useLocation();
     const { login, logout, user, isLoading: authLoading } = useAuth();
@@ -36,8 +41,9 @@ export default function PortalLogin({ role, home, heading, intro, emailLabel, em
     const [showRecovery, setShowRecovery] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
-    const destination = returnPath(location.state, home);
-    const id = role.toLowerCase();
+    const destination = returnPath(location.state, home, loginPath);
+    const id = role === 'B2B_CUSTOMER' ? 'business' : role.toLowerCase();
+    const centered = layout === 'centered';
 
     useEffect(() => {
         if (!authLoading && !submitting && user?.role === role) navigate(destination, { replace: true });
@@ -65,8 +71,10 @@ export default function PortalLogin({ role, home, heading, intro, emailLabel, em
         }
     }
 
+    const forgotButton = <button type="button" className="portal-login-forgot" aria-expanded={showRecovery} aria-controls={`${id}-recovery`} onClick={() => setShowRecovery(!showRecovery)}>Forgot password?</button>;
+
     return (
-        <div className={`portal-login portal-login--${id}`}>
+        <div className={`portal-login portal-login--${id}${centered ? ' portal-login--centered' : ''}`}>
             <div className="portal-login-photo">
                 <img className="portal-login-image" src={photo.src} width={photo.width} height={photo.height} alt="" {...highPriority} />
                 <Link to="/" className="portal-login-logo" aria-label="Homelia home">
@@ -75,7 +83,9 @@ export default function PortalLogin({ role, home, heading, intro, emailLabel, em
             </div>
 
             <main className="portal-login-panel">
-                <Link to="/" className="portal-login-back">Back to Homelia <ArrowRight aria-hidden="true" /></Link>
+                {centered
+                    ? <Link to="/" className="portal-login-back"><ArrowLeft aria-hidden="true" /> Back to Homelia</Link>
+                    : <Link to="/" className="portal-login-back">Back to Homelia <ArrowRight aria-hidden="true" /></Link>}
 
                 <div className="portal-login-content">
                     {authLoading || (user?.role === role && !submitting) ? (
@@ -94,7 +104,7 @@ export default function PortalLogin({ role, home, heading, intro, emailLabel, em
                                 <div className="portal-login-field">
                                     <div className="portal-login-label-row">
                                         <label htmlFor={`${id}-password`}>Password</label>
-                                        <button type="button" className="portal-login-forgot" aria-expanded={showRecovery} aria-controls={`${id}-recovery`} onClick={() => setShowRecovery(!showRecovery)}>Forgot password?</button>
+                                        {!centered && forgotButton}
                                     </div>
                                     <div className="portal-login-password">
                                         <input id={`${id}-password`} type={showPassword ? 'text' : 'password'} name="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={event => setPassword(event.target.value)} required />
@@ -102,6 +112,7 @@ export default function PortalLogin({ role, home, heading, intro, emailLabel, em
                                             {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
                                         </button>
                                     </div>
+                                    {centered && <div className="portal-login-forgot-row">{forgotButton}</div>}
                                     <p id={`${id}-recovery`} className="portal-login-recovery" hidden={!showRecovery}>{recovery}</p>
                                 </div>
 
@@ -114,7 +125,7 @@ export default function PortalLogin({ role, home, heading, intro, emailLabel, em
                             </form>
 
                             {footer}
-                            <Link to="/login" className="portal-login-switch">Choose a different account</Link>
+                            <Link to="/login" className="portal-login-switch">{switchLabel}</Link>
                         </>
                     )}
                 </div>

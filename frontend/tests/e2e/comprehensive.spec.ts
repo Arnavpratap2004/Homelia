@@ -56,11 +56,11 @@ test.describe('Homelia Final Comprehensive Suite', () => {
 
     await page.goto('/login');
     await page.getByTestId('portal-b2b').click();
-    await page.getByTestId('login-email').fill('wrong@homelia.in');
-    await page.getByTestId('login-password').fill('wrongpass');
-    await page.locator('.auth-form button[type=submit]').click();
-
-    const errorBanner = page.locator('.auth-error');
+    await expect(page).toHaveURL(/\/business\/login$/);
+    await page.getByLabel('Work email').fill('wrong@homelia.in');
+    await page.getByLabel('Password', { exact: true }).fill('wrongpass');
+    await page.getByRole('button', { name: 'Sign in to business account' }).click();
+    const errorBanner = page.getByRole('alert');
     await expect(errorBanner).toBeVisible({ timeout: 15000 });
     await expect(errorBanner).toContainText('Invalid email or password');
   });

@@ -25,6 +25,7 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminLogin from './pages/admin/AdminLogin';
 import DealerDashboard from './pages/dealer/DealerDashboard';
 import DealerLogin from './pages/dealer/DealerLogin';
+import BusinessLogin from './pages/BusinessLogin';
 import ScrollToTop from './components/ScrollToTop';
 
 const BrandPage = lazy(() => import('./pages/BrandPage'));
@@ -38,7 +39,7 @@ function AppLayout({ children }: { children: React.ReactNode }) {
     // Check if current route is a dashboard (admin, dealer, or B2B customer)
     const isAdminRoute = location.pathname.startsWith('/admin');
     const isDealerRoute = location.pathname.startsWith('/dealer');
-    const isB2BDashboard = location.pathname === '/dashboard';
+    const isB2BDashboard = location.pathname === '/dashboard' || location.pathname === '/business/login';
     const isStandaloneDashboard = isAdminRoute || isDealerRoute || isB2BDashboard;
     const isLoginRoute = matchPath('/login', location.pathname);
 
@@ -116,7 +117,8 @@ function App() {
                                 }
                             />
 
-                            {/* B2B Customer Dashboard */}
+                            {/* Business and personal customer dashboard */}
+                            <Route path="/business/login" element={<BusinessLogin />} />
                             <Route
                                 path="/dashboard"
                                 element={

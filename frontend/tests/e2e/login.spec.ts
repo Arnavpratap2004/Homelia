@@ -53,11 +53,11 @@ test('business registration keeps the existing business role and dashboard desti
     });
     await page.route('**/api/auth/me', route => route.fulfill({ json: { success: true, data: business } }));
     await page.goto('/login');
-    await page.getByRole('button', { name: 'Business account' }).click();
-    const email = page.getByRole('main').getByLabel('Email address', { exact: true });
-    await email.fill(business.email);
-    await page.getByRole('button', { name: 'Create a business account' }).click();
-    await expect(email).toHaveValue(business.email);
+    await page.getByRole('link', { name: 'Business account' }).click();
+    await expect(page).toHaveURL(/\/business\/login$/);
+    await page.getByRole('link', { name: 'Create a business account' }).click();
+    await expect(page).toHaveURL(/\/login\?create=business$/);
+    await page.getByRole('main').getByLabel('Email address', { exact: true }).fill(business.email);
     await page.getByLabel('Full name').fill(business.name);
     await page.getByLabel('Phone').fill(business.phone);
     await page.getByLabel('Company name (optional)').fill(business.companyName);
