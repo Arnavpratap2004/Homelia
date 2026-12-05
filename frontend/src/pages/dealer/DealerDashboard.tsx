@@ -1,121 +1,206 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    LayoutDashboard,
-    ShoppingCart,
-    FileText,
-    Package,
-    Truck,
-    Settings,
-    LogOut,
-    TrendingUp,
-    Star,
+    AlertCircle,
+    ArrowRight,
+    Boxes,
+    CalendarDays,
+    Check,
     Clock,
-    CheckCircle,
-    Plus,
+    Coins,
+    FileText,
+    Gift,
+    House,
+    LogOut,
     Menu,
+    Package,
+    Plus,
+    Settings,
+    ShoppingCart,
+    TrendingUp,
+    UserRound,
+    UsersRound,
     X,
-    Award
+    Zap,
+    type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { authApi, quotesApi, productsApi, ordersApi, creditApi } from '../../api';
 import { formatPrice } from '../../data/products';
+import { editorialImage } from '../../data/storefront';
 import './DealerDashboard.css';
+
+type Tab = 'overview' | 'products' | 'orders' | 'quotes' | 'inventory' | 'partner' | 'settings';
+
+const NAV: { id: Tab; label: string; icon: LucideIcon }[] = [
+    { id: 'overview', label: 'Dashboard', icon: House },
+    { id: 'products', label: 'Products & pricing', icon: Package },
+    { id: 'orders', label: 'My orders', icon: ShoppingCart },
+    { id: 'quotes', label: 'Quotations', icon: FileText },
+    { id: 'inventory', label: 'Stock status', icon: Boxes },
+    { id: 'partner', label: 'Partner program', icon: UsersRound },
+    { id: 'settings', label: 'Account settings', icon: Settings },
+];
+
+const TIERS = [
+    { name: 'Bronze', min: 0, discount: 2, range: 'Under ₹5 lakh' },
+    { name: 'Silver', min: 500000, discount: 5, range: '₹5 lakh to under ₹15 lakh' },
+    { name: 'Gold', min: 1500000, discount: 8, range: '₹15 lakh and above' },
+];
+
+const BENEFITS: { icon: LucideIcon; title: string; text: string }[] = [
+    { icon: Zap, title: 'Priority processing', text: 'Faster order fulfilment' },
+    { icon: Package, title: 'Stock priority', text: 'Priority access during high demand' },
+    { icon: Coins, title: 'Better margins', text: 'Partner discounts on orders' },
+    { icon: UserRound, title: 'Account manager', text: 'Direct account support' },
+    { icon: Gift, title: 'Early access', text: 'Preview new collections' },
+    { icon: CalendarDays, title: 'Partner events', text: 'Meet other dealers' },
+];
+
+const TIMELINES = [
+    { value: 'immediate', label: 'Immediate' },
+    { value: '2-weeks', label: 'Within 2 weeks' },
+    { value: '1-month', label: 'Within 1 month' },
+    { value: 'planning', label: 'Planning phase' },
+];
+
+const INACTIVE_QUOTES = ['REJECTED', 'EXPIRED', 'CONVERTED'];
+
+const tierFor = (limit: number) => [...TIERS].reverse().find(t => limit >= t.min) ?? TIERS[0];
+const nextTierAfter = (name: string) => TIERS[TIERS.findIndex(t => t.name === name) + 1] ?? null;
+
+function formatLakh(amount: number) {
+    if (amount < 100000) return formatPrice(amount);
+    const lakh = amount / 100000;
+    return `₹${Number.isInteger(lakh) ? lakh : lakh.toFixed(1)} lakh`;
+}
+
+function formatDate(value?: string) {
+    if (!value) return '—';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function initialsOf(name?: string) {
+    const letters = (name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('');
+    return letters || 'D';
+}
+
+function toList(data: unknown): any[] {
+    if (Array.isArray(data)) return data;
+    const nested = (data as { data?: unknown } | null)?.data;
+    return Array.isArray(nested) ? nested : [];
+}
+
+function Status({ value }: { value?: string }) {
+    const status = (value || 'PENDING').toUpperCase();
+    const tone =
+        ['APPROVED', 'CONFIRMED', 'DELIVERED', 'PAID', 'SUCCESS'].includes(status) ? 'good'
+            : ['REJECTED', 'CANCELLED', 'FAILED', 'EXPIRED'].includes(status) ? 'bad'
+                : ['QUOTED', 'INVOICED', 'SHIPPED', 'CONVERTED'].includes(status) ? 'info'
+                    : ['REFUNDED'].includes(status) ? 'neutral' : 'wait';
+    const label = status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, ' ');
+    return <span className={`dlr-status dlr-status--${tone}`}>{label}</span>;
+}
+
+/* Line drawings used in the empty states */
+function QuoteArt() {
+    const sheet = (offset: number) => (
+        <g key={offset}>
+            <path d={`M20 ${109 + offset}v5l44 20 44-20v-5`} fill="var(--dlr-paper)" />
+            <path d={`M20 ${109 + offset}l44-20 44 20-44 20z`} fill="var(--dlr-paper)" />
+        </g>
+    );
+    return (
+        <svg className="dlr-art" viewBox="0 0 190 170" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M80 10h62l26 26v112H80z" fill="var(--dlr-paper)" />
+            <path d="M142 10v26h26M96 46h32M96 64h56M96 82h56M96 100h40" />
+            <path d="M138 116h20M138 124h20M144 116c11 0 11 16 0 16h-5l14 14" />
+            {[28, 14, 0].map(sheet)}
+        </svg>
+    );
+}
+
+function SheetsArt() {
+    return (
+        <svg viewBox="0 0 120 100" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true">
+            {[24, 12, 0].map(offset => (
+                <g key={offset}>
+                    <path d={`M14 ${38 + offset}v4l46 20 46-20v-4`} fill="var(--dlr-tile)" />
+                    <path d={`M14 ${38 + offset}l46-20 46 20-46 20z`} fill="var(--dlr-tile)" />
+                </g>
+            ))}
+        </svg>
+    );
+}
+
+/* Side panel used for every form and detail view */
+function Drawer({ id, title, onClose, children, footer, onSubmit }: {
+    id: string;
+    title: string;
+    onClose: () => void;
+    children: ReactNode;
+    footer: ReactNode;
+    onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+    const closeRef = useRef<HTMLButtonElement>(null);
+    useEffect(() => { closeRef.current?.focus(); }, []);
+    const content = (
+        <>
+            <div className="dlr-drawer-body">{children}</div>
+            <footer className="dlr-drawer-foot">{footer}</footer>
+        </>
+    );
+    return (
+        <div className="dlr-overlay" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+            <section className="dlr-drawer" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
+                <header className="dlr-drawer-head">
+                    <h2 id={`${id}-title`}>{title}</h2>
+                    <button ref={closeRef} type="button" className="dlr-icon-btn" onClick={onClose} aria-label="Close"><X aria-hidden="true" /></button>
+                </header>
+                {onSubmit
+                    ? <form className="dlr-drawer-frame" onSubmit={onSubmit}>{content}</form>
+                    : <div className="dlr-drawer-frame">{content}</div>}
+            </section>
+        </div>
+    );
+}
+
+type Panel = { kind: 'quote-new' } | { kind: 'quote'; quote: any } | { kind: 'order'; order: any } | { kind: 'credit' } | null;
+
+const emptyQuoteForm = { productId: '', quantity: '100', timeline: '', notes: '' };
 
 const DealerDashboard = () => {
     const { user, logout, refreshUser } = useAuth();
-    const [activeTab, setActiveTab] = useState('overview');
+    const [activeTab, setActiveTab] = useState<Tab>('overview');
     const [sidebarOpen, setSidebarOpen] = useState(false);
-
-    // Dealer profile form state
-    const [dealerProfileForm, setDealerProfileForm] = useState({
-        name: user?.name || '',
-        phone: user?.phone || '',
-        companyName: user?.companyName || '',
-        gstNumber: user?.gstNumber || '',
-    });
-    const [isSavingProfile, setIsSavingProfile] = useState(false);
-    const [saveMessage, setSaveMessage] = useState<string | null>(null);
-    const [showQuoteModal, setShowQuoteModal] = useState(false);
-    const [quoteLoading, setQuoteLoading] = useState(false);
-    const [quoteFormData, setQuoteFormData] = useState({
-        productId: '',
-        productName: '',
-        quantity: 100,
-        notes: '',
-        brand: '',
-        timeline: ''
-    });
-    const [products, setProducts] = useState<any[]>([]);
-    const [, setIsLoadingProducts] = useState(false);
-    const [realQuotes, setRealQuotes] = useState<any[]>([]);
-    const [isLoadingQuotes, setIsLoadingQuotes] = useState(false);
-    const [selectedQuote, setSelectedQuote] = useState<any>(null);
-    const [showDetailsModal, setShowDetailsModal] = useState(false);
-    const [showConfirmModal, setShowConfirmModal] = useState(false);
-    const [quoteToConvert, setQuoteToConvert] = useState<any>(null);
-    const [isConverting, setIsConverting] = useState(false);
-    const [orders, setOrders] = useState<any[]>([]);
-    const [isLoadingOrders, setIsLoadingOrders] = useState(false);
-    const [selectedOrder, setSelectedOrder] = useState<any>(null);
-    const [showOrderDetailsModal, setShowOrderDetailsModal] = useState(false);
-
-
-    // Credit Request State
-    const [showCreditRequestModal, setShowCreditRequestModal] = useState(false);
-    const [creditRequestAmount, setCreditRequestAmount] = useState('');
-    const [creditRequestNotes, setCreditRequestNotes] = useState('');
-    const [isSubmittingCredit, setIsSubmittingCredit] = useState(false);
+    const [panel, setPanel] = useState<Panel>(null);
+    const [confirmQuote, setConfirmQuote] = useState<any>(null);
     const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-    const [myCreditRequests, setMyCreditRequests] = useState<any[]>([]);
-    const [, setIsLoadingCreditRequests] = useState(false);
 
-    // Fetch credit requests when modal opens and refresh user data
-    useEffect(() => {
-        if (showCreditRequestModal) {
-            fetchMyCreditRequests();
-            refreshUser(); // Refresh user data to get latest creditLimit
-        }
-    }, [showCreditRequestModal]);
+    const [orders, setOrders] = useState<any[]>([]);
+    const [quotes, setQuotes] = useState<any[]>([]);
+    const [products, setProducts] = useState<{ id: string; name: string; sku: string }[]>([]);
+    const [creditRequests, setCreditRequests] = useState<any[]>([]);
+    const [isLoadingOrders, setIsLoadingOrders] = useState(true);
+    const [isLoadingQuotes, setIsLoadingQuotes] = useState(true);
 
-    const fetchMyCreditRequests = async () => {
-        setIsLoadingCreditRequests(true);
-        try {
-            const response = await creditApi.getMyRequests();
-            if (response.success && response.data) {
-                setMyCreditRequests(response.data as any[]);
-            }
-        } catch (error) {
-            console.error('Error fetching credit requests:', error);
-        } finally {
-            setIsLoadingCreditRequests(false);
-        }
-    };
+    const [profile, setProfile] = useState({ name: '', phone: '', companyName: '', gstNumber: '' });
+    const [isSavingProfile, setIsSavingProfile] = useState(false);
+    const [quoteForm, setQuoteForm] = useState(emptyQuoteForm);
+    const [isSubmittingQuote, setIsSubmittingQuote] = useState(false);
+    const [creditAmount, setCreditAmount] = useState('');
+    const [creditNotes, setCreditNotes] = useState('');
+    const [isSubmittingCredit, setIsSubmittingCredit] = useState(false);
+    const [isConverting, setIsConverting] = useState(false);
 
-    // Sync dealer profile form when user data changes
-    useEffect(() => {
-        if (user) {
-            setDealerProfileForm({
-                name: user.name || '',
-                phone: user.phone || '',
-                companyName: user.companyName || '',
-                gstNumber: user.gstNumber || '',
-            });
-        }
-        fetchProducts();
-        fetchProducts();
-        fetchQuotes();
-        fetchOrders();
-    }, [user]);
+    const notify = (message: string, type: 'success' | 'error' = 'success') => setToast({ message, type });
 
     const fetchOrders = async () => {
         setIsLoadingOrders(true);
         try {
             const response = await ordersApi.list({ limit: 10 });
-            if (response.success && response.data) {
-                // Handle both simple array response and paginated response structure
-                setOrders((response.data as any).data || response.data || []);
-            }
+            if (response.success) setOrders(toList(response.data));
         } catch (error) {
             console.error('Error fetching orders:', error);
         } finally {
@@ -126,10 +211,8 @@ const DealerDashboard = () => {
     const fetchQuotes = async () => {
         setIsLoadingQuotes(true);
         try {
-            const response = await quotesApi.list({ limit: 5 });
-            if (response.success && response.data) {
-                setRealQuotes(response.data as any[]);
-            }
+            const response = await quotesApi.list({ limit: 10 });
+            if (response.success) setQuotes(toList(response.data));
         } catch (error) {
             console.error('Error fetching quotes:', error);
         } finally {
@@ -138,1596 +221,745 @@ const DealerDashboard = () => {
     };
 
     const fetchProducts = async () => {
-        setIsLoadingProducts(true);
         try {
             const response = await productsApi.list({ limit: 50 });
-            if (response.success && Array.isArray(response.data)) {
-                // Map real products to the format used in the dashboard
-                const mappedProducts = response.data.map((p: any) => ({
-                    id: p.id,
-                    name: p.name,
-                    sku: p.sku || 'N/A',
-                    retailPrice: Number(p.basePrice) || 0,
-                    dealerPrice: Number(p.basePrice) * 0.88, // Applying 12% discount for Gold tier as demo
-                    stock: p.stock > 0 ? 'In Stock' : 'Out of Stock',
-                    moq: 10
-                }));
-                setProducts(mappedProducts);
-            }
+            if (response.success) setProducts(toList(response.data).map((p: any) => ({ id: p.id, name: p.name, sku: p.sku || '' })));
         } catch (error) {
             console.error('Error fetching products:', error);
-        } finally {
-            setIsLoadingProducts(false);
         }
     };
 
-    // Dealer stats - use actual user creditLimit from database
-    // Debug: Log the user creditLimit to see what's coming from API
-    console.log('User creditLimit from API:', user?.creditLimit, typeof user?.creditLimit);
+    useEffect(() => {
+        fetchOrders();
+        fetchQuotes();
+        fetchProducts();
+    }, []);
 
-    const userCreditLimit = user?.creditLimit !== undefined && user?.creditLimit !== null
-        ? Number(user.creditLimit)
-        : 0; // New dealers start with 0 credit limit
+    // Keep the settings form in step with the signed-in account
+    useEffect(() => {
+        if (user) setProfile({ name: user.name || '', phone: user.phone || '', companyName: user.companyName || '', gstNumber: user.gstNumber || '' });
+    }, [user]);
 
-    // Calculate tier based on credit limit
-    const getTierFromLimit = (limit: number) => {
-        if (limit >= 1500000) return { name: 'Gold', discount: '8%' };
-        if (limit >= 500000) return { name: 'Silver', discount: '5%' };
-        return { name: 'Bronze', discount: '2%' };
+    // Load credit history and the latest limit when the credit panel opens
+    useEffect(() => {
+        if (panel?.kind !== 'credit') return;
+        refreshUser();
+        creditApi.getMyRequests()
+            .then(response => { if (response.success) setCreditRequests(toList(response.data)); })
+            .catch(error => console.error('Error fetching credit requests:', error));
+    }, [panel?.kind]);
+
+    useEffect(() => {
+        if (!toast) return;
+        const timer = window.setTimeout(() => setToast(null), 5000);
+        return () => window.clearTimeout(timer);
+    }, [toast]);
+
+    // Escape closes the top-most layer first
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            if (confirmQuote) { if (!isConverting) setConfirmQuote(null); }
+            else if (panel) setPanel(null);
+            else setSidebarOpen(false);
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [confirmQuote, panel, isConverting]);
+
+    // Stop the page scrolling behind an open panel
+    useEffect(() => {
+        if (!panel && !confirmQuote) return;
+        const previous = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => { document.body.style.overflow = previous; };
+    }, [panel, confirmQuote]);
+
+    const creditLimit = user?.creditLimit != null ? Number(user.creditLimit) || 0 : 0;
+    const tier = tierFor(creditLimit);
+    const nextTier = nextTierAfter(tier.name);
+    const toNextTier = nextTier ? Math.max(0, nextTier.min - creditLimit) : 0;
+    const tierProgress = nextTier ? Math.min(100, Math.max(0, ((creditLimit - tier.min) / (nextTier.min - tier.min)) * 100)) : 100;
+
+    const totalPurchases = orders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+    const pendingOrders = orders.filter(o => o.status === 'PENDING' || o.status === 'PROCESSING').length;
+    const activeQuotes = quotes.filter(q => !INACTIVE_QUOTES.includes(q.status));
+    const initials = initialsOf(user?.name);
+    const tabLabel = NAV.find(item => item.id === activeTab)?.label ?? 'Dashboard';
+
+    const goTo = (tab: Tab) => {
+        setActiveTab(tab);
+        setSidebarOpen(false);
+        window.scrollTo(0, 0);
     };
-    const currentTierInfo = getTierFromLimit(userCreditLimit);
 
-    const dealerStats = {
-        totalOrders: orders.length,
-        pendingOrders: orders.filter(o => o.status === 'PENDING' || o.status === 'PROCESSING').length,
-        totalSpent: orders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0),
-        creditLimit: userCreditLimit,
-        availableCredit: userCreditLimit,
-        tier: currentTierInfo.name,
-        discount: currentTierInfo.discount
+    const openQuoteForm = () => {
+        setQuoteForm(emptyQuoteForm);
+        setPanel({ kind: 'quote-new' });
     };
-
-    // Demo products with dealer pricing (commented out - using API products)
-    // const dealerProducts = [
-    //     { id: '1', name: 'American Walnut Classic', sku: 'AWC-001', retailPrice: 2850, dealerPrice: 2450, stock: 'In Stock', moq: 25 },
-    //     { id: '2', name: 'Nordic Oak Natural', sku: 'NON-002', retailPrice: 3100, dealerPrice: 2680, stock: 'In Stock', moq: 20 },
-    //     { id: '3', name: 'Charcoal Slate', sku: 'CS-003', retailPrice: 3350, dealerPrice: 2890, stock: 'Low Stock', moq: 15 },
-    //     { id: '4', name: 'Pure White Gloss', sku: 'PWG-004', retailPrice: 3700, dealerPrice: 3200, stock: 'In Stock', moq: 10 },
-    // ];
-
-    // Recent orders from real API data (show latest 3)
-    const recentOrders = orders.slice(0, 3).map((o: any) => ({
-        id: o.orderNumber || `ORD-${o.id?.slice(-8)}`,
-        date: new Date(o.createdAt).toLocaleDateString(),
-        items: o.items?.length || 0,
-        total: Number(o.totalAmount || 0),
-        status: o.status?.toLowerCase() || 'pending'
-    }));
 
     const handleLogout = async () => {
         await logout();
         window.location.href = '/';
     };
 
-    // Save dealer profile to backend
-    const handleSaveDealerProfile = async () => {
+    const handleSaveProfile = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
         setIsSavingProfile(true);
-        setSaveMessage(null);
-
         try {
-            const response = await authApi.updateProfile({
-                name: dealerProfileForm.name,
-                phone: dealerProfileForm.phone,
-                companyName: dealerProfileForm.companyName,
-                gstNumber: dealerProfileForm.gstNumber,
-            });
-
+            const response = await authApi.updateProfile(profile);
             if (response.success) {
                 refreshUser();
-                setSaveMessage('Profile saved successfully!');
+                notify('Profile saved.');
             } else {
-                setSaveMessage('Failed to save profile: ' + (response.message || 'Unknown error'));
+                notify(response.message || 'Could not save your profile. Please try again.', 'error');
             }
         } catch (error) {
             console.error('Error saving profile:', error);
-            setSaveMessage('Error saving profile. Please try again.');
+            notify('Could not save your profile. Please try again.', 'error');
         } finally {
             setIsSavingProfile(false);
-            setTimeout(() => setSaveMessage(null), 3000);
         }
     };
 
-    const handleCreateQuote = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setQuoteLoading(true);
-
+    const handleCreateQuote = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        setIsSubmittingQuote(true);
         try {
-            const notes = `Brand: ${quoteFormData.brand}\nTimeline: ${quoteFormData.timeline}\nNotes: ${quoteFormData.notes}`;
+            const product = products.find(p => p.id === quoteForm.productId);
+            const name = product?.name.toLowerCase() || '';
+            const brand = name.includes('durian') ? 'durian' : name.includes('rockstar') ? 'rockstar' : '';
+            const timeline = TIMELINES.find(t => t.value === quoteForm.timeline)?.value || '';
             const response = await quotesApi.create({
-                items: [{
-                    productId: quoteFormData.productId,
-                    requestedQty: quoteFormData.quantity,
-                }],
-                notes: notes
+                items: [{ productId: quoteForm.productId, requestedQty: Number(quoteForm.quantity) }],
+                notes: `Brand: ${brand}\nTimeline: ${timeline}\nNotes: ${quoteForm.notes}`,
             });
-
             if (response.success) {
-                setSaveMessage('Quote request submitted successfully!');
-                setShowQuoteModal(false);
-                fetchQuotes(); // Refresh quotes
-                setActiveTab('quotes');
+                setPanel(null);
+                notify('Quote request sent. We’ll reply with pricing soon.');
+                fetchQuotes();
+                goTo('quotes');
             } else {
-                setSaveMessage('Failed to submit quote: ' + (response.message || 'Unknown error'));
+                notify(response.message || 'Could not send your quote request. Please try again.', 'error');
             }
         } catch (error) {
             console.error('Error creating quote:', error);
-            setSaveMessage('Error submitting quote request. Please try again.');
+            notify('Could not send your quote request. Please try again.', 'error');
         } finally {
-            setQuoteLoading(false);
-            setTimeout(() => setSaveMessage(null), 3000);
+            setIsSubmittingQuote(false);
         }
-    };
-
-    const openQuoteModal = (product?: any) => {
-        if (product) {
-            setQuoteFormData({
-                ...quoteFormData,
-                productId: product.id,
-                productName: product.name,
-                brand: product.name.toLowerCase().includes('durian') ? 'durian' : product.name.toLowerCase().includes('rockstar') ? 'rockstar' : '',
-            });
-        } else {
-            setQuoteFormData({
-                productId: '',
-                productName: '',
-                quantity: 100,
-                notes: '',
-                brand: '',
-                timeline: ''
-            });
-        }
-        setShowQuoteModal(true);
-    };
-
-    const handleViewQuoteDetails = (quote: any) => {
-        setSelectedQuote(quote);
-        setShowDetailsModal(true);
-    };
-
-    const handleConvertQuoteToOrder = (quote: any) => {
-        setQuoteToConvert(quote);
-        setShowConfirmModal(true);
     };
 
     const executeConversion = async () => {
-        if (!quoteToConvert) return;
-
+        if (!confirmQuote) return;
         setIsConverting(true);
+        const fallback = { street: 'Refer to profile', city: 'Refer to profile', state: 'Refer to profile', zip: '000000' };
         try {
-            // Use user's addresses or fallback to empty objects (backend validation will catch if empty)
-            const response = await quotesApi.convertToOrder(quoteToConvert.id, {
-                shippingAddress: user?.shippingAddress || {
-                    street: 'Refer to profile',
-                    city: 'Refer to profile',
-                    state: 'Refer to profile',
-                    zip: '000000'
-                },
-                billingAddress: user?.billingAddress || {
-                    street: 'Refer to profile',
-                    city: 'Refer to profile',
-                    state: 'Refer to profile',
-                    zip: '000000'
-                }
+            const response = await quotesApi.convertToOrder(confirmQuote.id, {
+                shippingAddress: user?.shippingAddress || fallback,
+                billingAddress: user?.billingAddress || fallback,
             });
-
             if (response.success) {
-                setSaveMessage('Quote successfully converted to order!');
-                setSaveMessage('Quote successfully converted to order!');
+                setConfirmQuote(null);
+                setPanel(null);
+                notify('Quote converted to an order.');
                 fetchQuotes();
-                fetchOrders(); // Refresh orders after conversion
-                setActiveTab('orders');
-                setShowConfirmModal(false);
-                setShowDetailsModal(false); // Close details modal if open
+                fetchOrders();
+                goTo('orders');
             } else {
-                setSaveMessage('Failed to convert quote: ' + (response.message || 'Unknown error'));
+                notify(response.message || 'Could not convert this quote. Please try again.', 'error');
             }
         } catch (error: any) {
             console.error('Error converting quote:', error);
-            setSaveMessage(error.message || 'Error converting quote to order.');
+            notify(error?.message || 'Could not convert this quote. Please try again.', 'error');
         } finally {
             setIsConverting(false);
-            setTimeout(() => setSaveMessage(null), 5000);
         }
     };
 
-    const openOrderDetails = (order: any) => {
-        console.log('Opening order details for:', order);
-        setSelectedOrder(order);
-        setShowOrderDetailsModal(true);
-    };
-
-    const handleRequestCredit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!creditRequestAmount) return;
-
+    const handleRequestCredit = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!creditAmount) return;
         setIsSubmittingCredit(true);
         try {
-            const response = await creditApi.request(Number(creditRequestAmount), creditRequestNotes);
+            const response = await creditApi.request(Number(creditAmount), creditNotes);
             if (response.success) {
-                setToast({ message: 'Credit request submitted successfully! The admin will review your request.', type: 'success' });
-                setShowCreditRequestModal(false);
-                setCreditRequestAmount('');
-                setCreditRequestNotes('');
-                setTimeout(() => setToast(null), 5000);
+                setPanel(null);
+                setCreditAmount('');
+                setCreditNotes('');
+                notify('Credit request sent. Our team will review it.');
             } else {
-                setToast({ message: response.message || 'Failed to submit request. Please try again.', type: 'error' });
-                setTimeout(() => setToast(null), 5000);
+                notify(response.message || 'Could not send your request. Please try again.', 'error');
             }
         } catch (error) {
             console.error('Error requesting credit:', error);
-            setToast({ message: 'Error submitting credit request. Please check your connection.', type: 'error' });
-            setTimeout(() => setToast(null), 5000);
+            notify('Could not send your request. Please check your connection.', 'error');
         } finally {
             setIsSubmittingCredit(false);
         }
     };
 
+    const quoteNumber = (q: any) => q.quoteNumber || String(q.id).slice(-8);
+    const orderNumber = (o: any) => o.orderNumber || String(o.id).slice(-8);
+    const quoteSummary = (q: any) => `${q.items?.[0]?.product?.name || 'Custom request'}${q.items?.length > 1 ? ` +${q.items.length - 1} more` : ''}`;
+    const quoteQty = (q: any) => (q.items || []).reduce((sum: number, item: any) => sum + Number(item.requestedQty || 0), 0);
+
+    const listState = (loading: boolean, text: string) => <p className="dlr-list-empty">{loading ? 'Loading…' : text}</p>;
+
     return (
         <div className="dealer-dashboard">
-            {/* Mobile Menu Toggle */}
-            <button
-                className="dealer-mobile-toggle"
-                onClick={() => setSidebarOpen(!sidebarOpen)}
-                aria-label="Toggle menu"
-            >
-                {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
+            <div className={`dlr-scrim ${sidebarOpen ? 'is-open' : ''}`} onClick={() => setSidebarOpen(false)} aria-hidden="true" />
 
-            {/* Sidebar Overlay */}
-            <div
-                className={`dealer-sidebar-overlay ${sidebarOpen ? 'active' : ''}`}
-                onClick={() => setSidebarOpen(false)}
-            />
-
-            {/* Sidebar */}
-            <aside className={`dealer-sidebar ${sidebarOpen ? 'open' : ''}`}>
-                <div className="dealer-logo">
-                    <div className="logo-icon">H</div>
-                    <div className="logo-text">
-                        <span className="logo-name">Homelia</span>
-                        <span className="logo-badge">Dealer Portal</span>
-                    </div>
+            <aside className={`dlr-sidebar ${sidebarOpen ? 'is-open' : ''}`} aria-label="Dealer portal">
+                <div className="dlr-brand">
+                    <img src={editorialImage('homelia-wordmark-light')} width="480" height="210" alt="Homelia" />
+                    <span>Dealer portal</span>
                 </div>
-
-                <div className="dealer-tier">
-                    <Star size={16} />
-                    <span>{dealerStats.tier} Partner</span>
-                    <span className="discount-badge">{dealerStats.discount} OFF</span>
-                </div>
-
-                <nav className="dealer-nav">
-                    <button
-                        className={`nav-item ${activeTab === 'overview' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('overview')}
-                    >
-                        <LayoutDashboard size={20} />
-                        Dashboard
-                    </button>
-                    <button
-                        className={`nav-item ${activeTab === 'products' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('products')}
-                    >
-                        <Package size={20} />
-                        Products & Pricing
-                    </button>
-                    <button
-                        className={`nav-item ${activeTab === 'orders' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('orders')}
-                    >
-                        <ShoppingCart size={20} />
-                        My Orders
-                        {dealerStats.pendingOrders > 0 && (
-                            <span className="nav-badge">{dealerStats.pendingOrders}</span>
-                        )}
-                    </button>
-                    <button
-                        className={`nav-item ${activeTab === 'quotes' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('quotes')}
-                    >
-                        <FileText size={20} />
-                        Quotations
-                    </button>
-                    <button
-                        className={`nav-item ${activeTab === 'inventory' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('inventory')}
-                    >
-                        <Truck size={20} />
-                        Stock Status
-                    </button>
-
-                    <button
-                        className={`nav-item ${activeTab === 'partner' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('partner')}
-                    >
-                        <Award size={20} />
-                        Partner Program
-                    </button>
-                    <button
-                        className={`nav-item ${activeTab === 'settings' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('settings')}
-                    >
-                        <Settings size={20} />
-                        Account Settings
-                    </button>
-
-                    <div className="nav-divider"></div>
-
-                    <button
-                        className="nav-item logout"
-                        onClick={handleLogout}
-                    >
-                        <LogOut size={20} />
-                        Sign Out
-                    </button>
+                {user?.companyName && <p className="dlr-company">{user.companyName}</p>}
+                <nav className="dlr-nav" aria-label="Dealer sections">
+                    <ul>
+                        {NAV.map(({ id, label, icon: Icon }) => (
+                            <li key={id}>
+                                <button type="button" className={`dlr-nav-item ${activeTab === id ? 'is-active' : ''}`} aria-current={activeTab === id ? 'page' : undefined} onClick={() => goTo(id)}>
+                                    <Icon aria-hidden="true" /> {label}
+                                    {id === 'orders' && pendingOrders > 0 && <span className="dlr-nav-count" aria-label={`${pendingOrders} pending`}>{pendingOrders}</span>}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
                 </nav>
+                <div className="dlr-sidebar-foot">
+                    <div className="dlr-user">
+                        <span className="dlr-avatar" aria-hidden="true">{initials}</span>
+                        <strong>{user?.name || 'Dealer'}</strong>
+                    </div>
+                    <button type="button" className="dlr-nav-item" onClick={handleLogout}><LogOut aria-hidden="true" /> Sign out</button>
+                </div>
             </aside>
 
-            {/* Main Content */}
-            <main className="dealer-main">
-                {/* Overview Tab */}
-                {activeTab === 'overview' && (
-                    <div className="dealer-content">
-                        <div className="dealer-header">
-                            <div>
-                                <h1>Welcome back, {user?.name || 'Partner'}!</h1>
-                                <p>Here's your dealer dashboard overview</p>
-                            </div>
-                            <Link to="/catalog" className="btn btn-primary">
-                                <Plus size={18} />
-                                Place New Order
-                            </Link>
-                        </div>
+            <div className="dlr-main">
+                <header className="dlr-topbar">
+                    <button type="button" className="dlr-menu-btn" onClick={() => setSidebarOpen(true)} aria-label="Open menu" aria-expanded={sidebarOpen}><Menu aria-hidden="true" /></button>
+                    <nav className="dlr-crumb" aria-label="Breadcrumb">
+                        <span>Dealer portal</span>
+                        <span aria-hidden="true">/</span>
+                        <span aria-current="page">{tabLabel}</span>
+                    </nav>
+                    <button type="button" className="dlr-avatar dlr-avatar--button" onClick={() => goTo('settings')} aria-label="Account settings">{initials}</button>
+                </header>
 
-                        {/* Stats Cards */}
-                        <div className="stats-grid">
-                            <div className="stat-card">
-                                <div className="stat-icon orders">
-                                    <ShoppingCart size={24} />
+                <main className="dlr-content">
+                    {activeTab === 'overview' && (
+                        <>
+                            <div className="dlr-page-head">
+                                <div>
+                                    <h1>Dealer dashboard</h1>
+                                    <p>Welcome back, {user?.name || 'partner'}.</p>
                                 </div>
-                                <div className="stat-content">
-                                    <span className="stat-value">{dealerStats.totalOrders}</span>
-                                    <span className="stat-label">Total Orders</span>
-                                </div>
+                                <Link to="/catalog" className="dlr-btn dlr-btn--primary"><Plus aria-hidden="true" /> Place new order</Link>
                             </div>
-                            <div className="stat-card">
-                                <div className="stat-icon revenue">
-                                    <TrendingUp size={24} />
-                                </div>
-                                <div className="stat-content">
-                                    <span className="stat-value">{formatPrice(dealerStats.totalSpent)}</span>
-                                    <span className="stat-label">Total Purchases</span>
-                                </div>
-                            </div>
-                            <div className="stat-card highlight">
-                                <div className="stat-icon credit">
-                                    <CheckCircle size={24} />
-                                </div>
-                                <div className="stat-content">
-                                    <span className="stat-value">{formatPrice(dealerStats.availableCredit)}</span>
-                                    <span className="stat-label">Available Credit</span>
-                                    <div className="credit-bar">
-                                        <div
-                                            className="credit-fill"
-                                            style={{ width: `${(dealerStats.availableCredit / dealerStats.creditLimit) * 100}%` }}
-                                        />
+
+                            <div className="dlr-hero">
+                                <section className="dlr-tier-banner" aria-label="Partner tier">
+                                    <div>
+                                        <h2>{tier.name} partner</h2>
+                                        <p>{tier.discount}% dealer discount</p>
                                     </div>
-                                    <button
-                                        className="credit-request-btn"
-                                        onClick={() => setShowCreditRequestModal(true)}
-                                    >
-                                        Request Increase
-                                    </button>
-                                </div>
-                            </div>
-                            <div className="stat-card">
-                                <div className="stat-icon pending">
-                                    <Clock size={24} />
-                                </div>
-                                <div className="stat-content">
-                                    <span className="stat-value">{dealerStats.pendingOrders}</span>
-                                    <span className="stat-label">Pending Orders</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Quick Actions */}
-                        <div className="dealer-grid">
-                            <div className="dealer-card">
-                                <div className="card-header">
-                                    <h3>Recent Orders</h3>
-                                    <button onClick={() => setActiveTab('orders')} className="btn btn-ghost btn-sm">View All</button>
-                                </div>
-                                <div className="orders-list">
-                                    {recentOrders.length > 0 ? (
-                                        recentOrders.map(order => (
-                                            <div key={order.id} className="order-item">
-                                                <div className="order-info">
-                                                    <span className="order-id">{order.id}</span>
-                                                    <span className="order-date">{order.date}</span>
-                                                </div>
-                                                <div className="order-details">
-                                                    <span className="order-amount">{formatPrice(order.total)}</span>
-                                                    <span className={`status-badge ${order.status}`}>{order.status}</span>
-                                                </div>
-                                            </div>
-                                        ))
-                                    ) : (
-                                        <div style={{ padding: '1.5rem', textAlign: 'center', color: '#666' }}>
-                                            {isLoadingOrders ? 'Loading orders...' : 'No orders yet.'}
-                                        </div>
-                                    )}
-                                </div>
+                                    <img src={editorialImage('material-study')} width="718" height="354" alt="" />
+                                </section>
+                                <section className="dlr-credit" aria-labelledby="dlr-credit-title">
+                                    <h2 id="dlr-credit-title">Available credit</h2>
+                                    <p className="dlr-credit-value">{formatPrice(creditLimit)}</p>
+                                    <button type="button" className="dlr-credit-link" onClick={() => setPanel({ kind: 'credit' })}>Request increase <ArrowRight aria-hidden="true" /></button>
+                                </section>
                             </div>
 
-                            <div className="dealer-card">
-                                <div className="card-header">
-                                    <h3>Active Quotations</h3>
-                                    <button onClick={() => openQuoteModal()} className="btn btn-ghost btn-sm">Request Quote</button>
+                            <section className="dlr-card dlr-stats" aria-label="Order summary">
+                                <div>
+                                    <span className="dlr-stat-icon"><ShoppingCart aria-hidden="true" /></span>
+                                    <span className="dlr-stat-copy"><span>Total orders</span><strong>{orders.length}</strong></span>
                                 </div>
-                                <div className="quotes-list">
-                                    {realQuotes.length > 0 ? (
-                                        realQuotes.map((quote: any) => (
-                                            <div key={quote.id} className="quote-item">
-                                                <div className="quote-info">
-                                                    <span className="quote-id">{quote.quoteNumber || quote.id.slice(-8)}</span>
-                                                    <span className="quote-products">
-                                                        {quote.items?.[0]?.product?.name || 'Multiple items'}
-                                                        {quote.items?.length > 1 ? ` (+${quote.items.length - 1} more)` : ''}
-                                                    </span>
-                                                </div>
-                                                <div className="quote-details">
-                                                    <span className="quote-amount">{formatPrice(quote.totalAmount || 0)}</span>
-                                                    <span className={`status-badge ${quote.status?.toLowerCase()}`}>{quote.status}</span>
-                                                </div>
-                                            </div>
-                                        ))
-                                    ) : (
-                                        <div style={{ padding: '1.5rem', textAlign: 'center', color: '#666' }}>
-                                            {isLoadingQuotes ? 'Loading quotes...' : 'No active quotations.'}
-                                        </div>
-                                    )}
+                                <div>
+                                    <span className="dlr-stat-icon dlr-stat-icon--green"><TrendingUp aria-hidden="true" /></span>
+                                    <span className="dlr-stat-copy"><span>Total purchases</span><strong>{formatPrice(totalPurchases)}</strong></span>
                                 </div>
+                                <div>
+                                    <span className="dlr-stat-icon"><Clock aria-hidden="true" /></span>
+                                    <span className="dlr-stat-copy"><span>Pending orders</span><strong>{pendingOrders}</strong></span>
+                                </div>
+                            </section>
+
+                            <div className="dlr-two-col">
+                                <section className="dlr-card">
+                                    <header className="dlr-card-head">
+                                        <h2>Recent orders</h2>
+                                        <button type="button" className="dlr-link" onClick={() => goTo('orders')}>View orders <ArrowRight aria-hidden="true" /></button>
+                                    </header>
+                                    {orders.length > 0 ? (
+                                        <ul className="dlr-list">
+                                            {orders.slice(0, 3).map(order => (
+                                                <li key={order.id}>
+                                                    <button type="button" onClick={() => setPanel({ kind: 'order', order })}>
+                                                        <span className="dlr-list-main"><strong>{orderNumber(order)}</strong><span>{formatDate(order.createdAt)}</span></span>
+                                                        <span className="dlr-list-side"><span>{formatPrice(Number(order.totalAmount || 0))}</span><Status value={order.status} /></span>
+                                                    </button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : listState(isLoadingOrders, 'No orders yet.')}
+                                </section>
+                                <section className="dlr-card">
+                                    <header className="dlr-card-head">
+                                        <h2>Active quotations</h2>
+                                        <button type="button" className="dlr-link" onClick={openQuoteForm}>Request a quote <ArrowRight aria-hidden="true" /></button>
+                                    </header>
+                                    {activeQuotes.length > 0 ? (
+                                        <ul className="dlr-list">
+                                            {activeQuotes.slice(0, 3).map(quote => (
+                                                <li key={quote.id}>
+                                                    <button type="button" onClick={() => setPanel({ kind: 'quote', quote })}>
+                                                        <span className="dlr-list-main"><strong>{quoteNumber(quote)}</strong><span>{quoteSummary(quote)}</span></span>
+                                                        <span className="dlr-list-side"><span>{quote.totalAmount ? formatPrice(Number(quote.totalAmount)) : 'Awaiting price'}</span><Status value={quote.status} /></span>
+                                                    </button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : listState(isLoadingQuotes, 'No active quotations.')}
+                                </section>
                             </div>
-                        </div>
-                    </div>
-                )}
-                {/* Products Tab - Coming Soon */}
-                {activeTab === 'products' && (
-                    <div className="dealer-content">
-                        <div className="dealer-header">
-                            <div>
-                                <h1>Products & Dealer Pricing</h1>
-                                <p>Exclusive dealer pricing with {dealerStats.discount} discount</p>
-                            </div>
-                        </div>
+                        </>
+                    )}
 
-                        <div className="dealer-card full-width" style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            padding: '4rem 2rem',
-                            textAlign: 'center',
-                            minHeight: '400px',
-                            background: 'linear-gradient(135deg, #faf9f7 0%, #f5f3f0 100%)'
-                        }}>
-                            <div style={{
-                                width: '80px',
-                                height: '80px',
-                                borderRadius: '50%',
-                                background: 'linear-gradient(135deg, #a69070 0%, #8b7a5c 100%)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                marginBottom: '1.5rem',
-                                boxShadow: '0 4px 20px rgba(166, 144, 112, 0.3)'
-                            }}>
-                                <Package size={36} color="#fff" />
-                            </div>
-                            <h2 style={{
-                                fontFamily: "'Cormorant Garamond', serif",
-                                fontSize: '2rem',
-                                fontWeight: 500,
-                                color: '#2c2c2c',
-                                marginBottom: '0.75rem'
-                            }}>
-                                Coming Soon
-                            </h2>
-                            <p style={{
-                                color: '#666',
-                                fontSize: '1rem',
-                                maxWidth: '400px',
-                                lineHeight: 1.6,
-                                marginBottom: '1.5rem'
-                            }}>
-                                We're adding exclusive dealer pricing and product catalog.
-                                This feature will be available shortly.
-                            </p>
-                            <div style={{
-                                display: 'flex',
-                                gap: '0.5rem',
-                                alignItems: 'center',
-                                padding: '0.75rem 1.5rem',
-                                background: 'rgba(166, 144, 112, 0.1)',
-                                borderRadius: '8px',
-                                color: '#8b7a5c',
-                                fontSize: '0.875rem',
-                                fontWeight: 500
-                            }}>
-                                <TrendingUp size={16} />
-                                Your {currentTierInfo.name} Partner discount: {dealerStats.discount}
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Partner Program Tab - Premium Psychology-Driven Design */}
-                {activeTab === 'partner' && (() => {
-                    const creditLimit = user?.creditLimit ? Number(user.creditLimit) : 0;
-
-                    // Tier configuration with profit-focused messaging
-                    const tiers = [
-                        {
-                            name: 'Bronze',
-                            label: 'Getting Started',
-                            minCredit: 0,
-                            maxCredit: 499999,
-                            discount: 2,
-                            monthlyEarnings: 2000,
-                            orderSavings: 2000,
-                            color: { bg: '#F5F0EA', border: '#C4A77D', text: '#8B7355', gradient: 'linear-gradient(135deg, #C4A77D 0%, #A89070 100%)' }
-                        },
-                        {
-                            name: 'Silver',
-                            label: 'Growing Partner',
-                            minCredit: 500000,
-                            maxCredit: 1499999,
-                            discount: 5,
-                            monthlyEarnings: 8000,
-                            orderSavings: 5000,
-                            color: { bg: '#F8F8F8', border: '#9A9A9A', text: '#606060', gradient: 'linear-gradient(135deg, #A8A8A8 0%, #787878 100%)' }
-                        },
-                        {
-                            name: 'Gold',
-                            label: 'Preferred Business Partner',
-                            minCredit: 1500000,
-                            maxCredit: Infinity,
-                            discount: 8,
-                            monthlyEarnings: 25000,
-                            orderSavings: 8000,
-                            color: { bg: '#FFF9F0', border: '#D4AF37', text: '#8B6914', gradient: 'linear-gradient(135deg, #D4AF37 0%, #B8962E 50%, #8B6914 100%)' }
-                        }
-                    ];
-
-                    const getCurrentTier = () => {
-                        if (creditLimit >= 1500000) return tiers[2];
-                        if (creditLimit >= 500000) return tiers[1];
-                        return tiers[0];
-                    };
-
-                    const getNextTier = () => {
-                        if (creditLimit >= 1500000) return null;
-                        if (creditLimit >= 500000) return tiers[2];
-                        return tiers[1];
-                    };
-
-                    const currentTier = getCurrentTier();
-                    const nextTier = getNextTier();
-                    const amountToNextTier = nextTier ? nextTier.minCredit - creditLimit : 0;
-                    const progressPercent = nextTier
-                        ? Math.min(100, ((creditLimit - currentTier.minCredit) / (nextTier.minCredit - currentTier.minCredit)) * 100)
-                        : 100;
-
-                    return (
-                        <div className="dealer-content" style={{ background: '#FAFAFA', minHeight: '100vh', padding: '2rem' }}>
-
-                            {/* ============ CURRENT TIER - AUTHORITY & CONFIDENCE ============ */}
-                            <div className="partner-tier-card" style={{ background: currentTier.color.gradient }}>
-                                {/* Decorative element */}
-                                <div className="partner-decorative-circle" />
-
-                                <p className="partner-status-label">
-                                    Your Partnership Status
-                                </p>
-                                <h1 className="partner-status-title">
-                                    You're a Trusted {currentTier.name} Partner
-                                </h1>
-
-                                {/* Key Metrics */}
-                                <div className="partner-metrics-grid">
-                                    <div className="partner-metric-item">
-                                        <p className="partner-metric-label">💰 Your Discount</p>
-                                        <p className="partner-metric-value">{currentTier.discount}%</p>
-                                        <p className="partner-metric-sub">on all products</p>
-                                    </div>
-                                    <div className="partner-metric-item">
-                                        <p className="partner-metric-label">📊 Credit Limit</p>
-                                        <p className="partner-metric-value medium">₹{(creditLimit / 100000).toFixed(1)}L</p>
-                                    </div>
-                                    <div className="partner-metric-item">
-                                        <p className="partner-metric-label">📈 Est. Monthly Savings</p>
-                                        <p className="partner-metric-value medium">₹{currentTier.monthlyEarnings.toLocaleString()}</p>
+                    {activeTab === 'products' && (
+                        <>
+                            <div className="dlr-page-head"><h1>Products &amp; dealer pricing</h1></div>
+                            <section className="dlr-feature dlr-feature--split">
+                                <div className="dlr-feature-copy">
+                                    <h2>Dealer price list coming soon</h2>
+                                    <p>Your {tier.name} partner discount is {tier.discount}%.</p>
+                                    <div className="dlr-actions">
+                                        <Link to="/catalog" className="dlr-btn dlr-btn--primary"><Plus aria-hidden="true" /> Browse laminate catalogue</Link>
+                                        <button type="button" className="dlr-link dlr-link--lg" onClick={openQuoteForm}>Request a quote <ArrowRight aria-hidden="true" /></button>
                                     </div>
                                 </div>
+                                <img className="dlr-feature-photo" src="/editorial/quote/project-samples.webp" width="689" height="438" alt="" />
+                            </section>
+                        </>
+                    )}
 
-                                {/* Progress Bar to Next Tier */}
-                                {nextTier && (
-                                    <div className="partner-progress-container">
-                                        <div className="partner-progress-header">
-                                            <span className="partner-progress-label">Progress to {nextTier.name}</span>
-                                            <span className="partner-progress-val">₹{(amountToNextTier / 100000).toFixed(1)}L more to unlock</span>
-                                        </div>
-                                        <div className="partner-progress-bar-bg">
-                                            <div
-                                                className="partner-progress-bar-fill"
-                                                style={{ width: `${progressPercent}%` }}
-                                            />
+                    {activeTab === 'orders' && (
+                        <>
+                            <div className="dlr-page-head"><h1>My orders</h1></div>
+                            {orders.length > 0 ? (
+                                <section className="dlr-card">
+                                    <div className="dlr-table-wrap">
+                                        <table className="dlr-table">
+                                            <thead>
+                                                <tr><th scope="col">Order</th><th scope="col">Date</th><th scope="col">Items</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Payment</th><th scope="col"><span className="dlr-sr-only">Actions</span></th></tr>
+                                            </thead>
+                                            <tbody>
+                                                {orders.map(order => (
+                                                    <tr key={order.id}>
+                                                        <td><strong>{orderNumber(order)}</strong></td>
+                                                        <td>{formatDate(order.createdAt)}</td>
+                                                        <td>{order.items?.length || 0}</td>
+                                                        <td>{formatPrice(Number(order.totalAmount || 0))}</td>
+                                                        <td><Status value={order.status} /></td>
+                                                        <td><Status value={order.paymentStatus} /></td>
+                                                        <td className="dlr-cell-action"><button type="button" className="dlr-link" onClick={() => setPanel({ kind: 'order', order })}>View <ArrowRight aria-hidden="true" /></button></td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
+                            ) : isLoadingOrders ? listState(true, '') : (
+                                <section className="dlr-feature dlr-feature--photo">
+                                    <div className="dlr-feature-copy dlr-feature-copy--icon">
+                                        <span className="dlr-feature-icon"><Package aria-hidden="true" /></span>
+                                        <div>
+                                            <h2>No orders yet</h2>
+                                            <p>Your order status and payment details will appear here.</p>
+                                            <Link to="/catalog" className="dlr-btn dlr-btn--primary">Browse laminates</Link>
                                         </div>
                                     </div>
-                                )}
-                            </div>
-
-                            {/* ============ TIER COMPARISON - MAKE GOLD IRRESISTIBLE ============ */}
-                            <h2 style={{ margin: '2.5rem 0 1.5rem', color: '#1C1917', fontSize: '1.5rem', fontWeight: 500 }}>
-                                Partnership Tiers
-                            </h2>
-
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem', alignItems: 'stretch' }}>
-                                {tiers.map((tier) => {
-                                    const isCurrentTier = currentTier.name === tier.name;
-                                    const isGold = tier.name === 'Gold';
-                                    const isBronze = tier.name === 'Bronze';
-
-                                    return (
-                                        <div key={tier.name} style={{
-                                            background: isGold ? 'linear-gradient(135deg, #FFFDF5 0%, #FFF8E7 100%)' : tier.color.bg,
-                                            border: isGold ? '2px solid #D4AF37' : isCurrentTier ? `2px solid ${tier.color.border}` : '1px solid #E8E6E3',
-                                            borderRadius: '16px',
-                                            padding: isGold ? '2rem' : '1.5rem',
-                                            position: 'relative',
-                                            transform: isGold ? 'scale(1.02)' : 'none',
-                                            boxShadow: isGold
-                                                ? '0 20px 50px rgba(212, 175, 55, 0.25), 0 0 30px rgba(212, 175, 55, 0.1)'
-                                                : isCurrentTier ? '0 8px 24px rgba(0,0,0,0.08)' : 'none',
-                                            opacity: isBronze && !isCurrentTier ? 0.85 : 1
-                                        }}>
-                                            {/* Badges */}
-                                            {isGold && (
-                                                <div style={{
-                                                    position: 'absolute',
-                                                    top: '-12px',
-                                                    left: '50%',
-                                                    transform: 'translateX(-50%)',
-                                                    background: 'linear-gradient(135deg, #D4AF37, #B8962E)',
-                                                    color: 'white',
-                                                    padding: '0.35rem 1rem',
-                                                    borderRadius: '20px',
-                                                    fontSize: '0.7rem',
-                                                    fontWeight: 700,
-                                                    textTransform: 'uppercase',
-                                                    letterSpacing: '0.1em',
-                                                    boxShadow: '0 4px 12px rgba(212, 175, 55, 0.4)'
-                                                }}>
-                                                    ⭐ Most Profitable
-                                                </div>
-                                            )}
-                                            {isCurrentTier && !isGold && (
-                                                <div style={{
-                                                    position: 'absolute',
-                                                    top: '-10px',
-                                                    right: '16px',
-                                                    background: tier.color.border,
-                                                    color: 'white',
-                                                    padding: '0.25rem 0.75rem',
-                                                    borderRadius: '12px',
-                                                    fontSize: '0.65rem',
-                                                    fontWeight: 600,
-                                                    textTransform: 'uppercase'
-                                                }}>
-                                                    Current
-                                                </div>
-                                            )}
-
-                                            {/* Tier Header */}
-                                            <div style={{ marginTop: isGold ? '0.5rem' : 0 }}>
-                                                <h3 style={{ margin: 0, fontSize: isGold ? '1.5rem' : '1.25rem', color: tier.color.text, fontWeight: 600 }}>
-                                                    {tier.name}
-                                                </h3>
-                                                <p style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', color: '#78716C' }}>
-                                                    {tier.label}
-                                                </p>
-                                                <p style={{ margin: '0.5rem 0 0', fontSize: '0.75rem', color: '#A1A1AA' }}>
-                                                    {tier.maxCredit === Infinity
-                                                        ? `₹${(tier.minCredit / 100000).toFixed(0)}L+ credit limit`
-                                                        : `₹${(tier.minCredit / 100000).toFixed(0)}L - ₹${((tier.maxCredit + 1) / 100000).toFixed(0)}L credit limit`}
-                                                </p>
-                                            </div>
-
-                                            {/* Profit-Focused Value */}
-                                            <div style={{ margin: '1.5rem 0', padding: '1rem', background: isGold ? 'rgba(212, 175, 55, 0.1)' : 'rgba(0,0,0,0.03)', borderRadius: '12px' }}>
-                                                <p style={{ margin: 0, fontSize: isGold ? '2.5rem' : '2rem', fontWeight: 700, color: tier.color.text }}>
-                                                    {tier.discount}% <span style={{ fontSize: '1rem', fontWeight: 400 }}>OFF</span>
-                                                </p>
-                                                <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', color: isGold ? '#8B6914' : '#57534E' }}>
-                                                    {isGold
-                                                        ? `Save ₹${tier.orderSavings.toLocaleString()} on every ₹1L order`
-                                                        : `Save ₹${tier.orderSavings.toLocaleString()} on every ₹1L order`}
-                                                </p>
-                                            </div>
-
-                                            {/* Gold-specific micro-copy */}
-                                            {isGold && (
-                                                <p style={{
-                                                    margin: '0 0 1rem',
-                                                    padding: '0.75rem',
-                                                    background: '#FEF3C7',
-                                                    borderRadius: '8px',
-                                                    fontSize: '0.8rem',
-                                                    color: '#92400E',
-                                                    fontWeight: 500,
-                                                    textAlign: 'center'
-                                                }}>
-                                                    💡 Top dealers recover their Gold investment within 2–3 orders
-                                                </p>
-                                            )}
-
-                                            {/* CTA for non-current tiers */}
-                                            {!isCurrentTier && (
-                                                <button
-                                                    onClick={() => setShowCreditRequestModal(true)}
-                                                    style={{
-                                                        width: '100%',
-                                                        padding: '0.85rem',
-                                                        border: 'none',
-                                                        borderRadius: '10px',
-                                                        background: isGold ? 'linear-gradient(135deg, #D4AF37, #B8962E)' : tier.color.border,
-                                                        color: 'white',
-                                                        fontSize: '0.9rem',
-                                                        fontWeight: 600,
-                                                        cursor: 'pointer',
-                                                        boxShadow: isGold ? '0 4px 15px rgba(212, 175, 55, 0.4)' : 'none',
-                                                        transition: 'transform 0.2s, box-shadow 0.2s'
-                                                    }}
-                                                >
-                                                    {isGold ? '🚀 Unlock Gold Benefits' : `Upgrade to ${tier.name}`}
-                                                </button>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-
-                            {/* ============ WHY INVEST MORE SECTION ============ */}
-                            <div style={{
-                                marginTop: '3rem',
-                                padding: '2rem',
-                                background: 'linear-gradient(135deg, #1C1917 0%, #292524 100%)',
-                                borderRadius: '20px',
-                                color: 'white'
-                            }}>
-                                <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.35rem', fontWeight: 500 }}>
-                                    Why Top Dealers Choose Higher Tiers
-                                </h3>
-                                <p style={{ margin: '0 0 1.5rem', fontSize: '0.9rem', opacity: 0.7 }}>
-                                    Beyond discounts, here's what serious partners unlock
-                                </p>
-
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.25rem' }}>
-                                    {[
-                                        { icon: '⚡', title: 'Faster Processing', desc: 'Priority order fulfillment' },
-                                        { icon: '📦', title: 'Stock Priority', desc: 'First access during high demand' },
-                                        { icon: '💰', title: 'Better Margins', desc: 'Without raising retail prices' },
-                                        { icon: '👤', title: 'Account Manager', desc: 'Direct personal support' },
-                                        { icon: '🎁', title: 'Early Access', desc: 'New collections before others' },
-                                        { icon: '🏆', title: 'Partner Events', desc: 'Exclusive networking opportunities' }
-                                    ].map((item, i) => (
-                                        <div key={i} style={{
-                                            display: 'flex',
-                                            alignItems: 'flex-start',
-                                            gap: '0.75rem',
-                                            padding: '0.75rem',
-                                            background: 'rgba(255,255,255,0.05)',
-                                            borderRadius: '10px'
-                                        }}>
-                                            <span style={{ fontSize: '1.5rem' }}>{item.icon}</span>
-                                            <div>
-                                                <p style={{ margin: 0, fontWeight: 600, fontSize: '0.9rem' }}>{item.title}</p>
-                                                <p style={{ margin: '0.15rem 0 0', fontSize: '0.8rem', opacity: 0.7 }}>{item.desc}</p>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* ============ FINAL CTA ============ */}
-                            {nextTier && (
-                                <div style={{
-                                    marginTop: '2rem',
-                                    padding: '2rem',
-                                    background: 'white',
-                                    borderRadius: '16px',
-                                    boxShadow: '0 4px 20px rgba(0,0,0,0.06)',
-                                    textAlign: 'center'
-                                }}>
-                                    <h3 style={{ margin: '0 0 0.5rem', color: '#1C1917', fontSize: '1.25rem' }}>
-                                        Ready to Grow Your Partnership?
-                                    </h3>
-                                    <p style={{ margin: '0 0 1.5rem', color: '#57534E', fontSize: '0.95rem' }}>
-                                        Increase your credit limit to unlock {nextTier.name} tier and save more on every order.
-                                    </p>
-                                    <button
-                                        onClick={() => setShowCreditRequestModal(true)}
-                                        style={{
-                                            padding: '1rem 2.5rem',
-                                            border: 'none',
-                                            borderRadius: '12px',
-                                            background: 'linear-gradient(135deg, #A69070, #8B7355)',
-                                            color: 'white',
-                                            fontSize: '1rem',
-                                            fontWeight: 600,
-                                            cursor: 'pointer',
-                                            boxShadow: '0 8px 25px rgba(166, 144, 112, 0.35)'
-                                        }}
-                                    >
-                                        Increase My Credit Limit →
-                                    </button>
-                                    <p style={{ margin: '1rem 0 0', fontSize: '0.8rem', color: '#A1A1AA' }}>
-                                        ✓ No hidden fees &nbsp;•&nbsp; ✓ Quick approval &nbsp;•&nbsp; ✓ Credit reviewed quarterly
-                                    </p>
-                                </div>
+                                    <img className="dlr-feature-photo" src="/editorial/basket/cart-samples.webp" width="958" height="589" alt="" />
+                                </section>
                             )}
+                        </>
+                    )}
 
-                            {/* Trust Signal */}
-                            <div style={{ marginTop: '2rem', textAlign: 'center', padding: '1rem' }}>
-                                <p style={{ margin: 0, fontSize: '0.85rem', color: '#78716C' }}>
-                                    🔒 Your partnership investment is protected. Over 500+ dealers trust Homelia.
-                                </p>
+                    {activeTab === 'quotes' && (
+                        <>
+                            <div className="dlr-page-head">
+                                <h1>Quotations</h1>
+                                {quotes.length > 0 && <button type="button" className="dlr-btn dlr-btn--primary" onClick={openQuoteForm}><Plus aria-hidden="true" /> Request a quote</button>}
                             </div>
-                        </div>
-                    );
-                })()}
-
-                {/* Settings Tab */}
-                {activeTab === 'settings' && (
-                    <div className="dealer-content">
-                        <div className="dealer-header">
-                            <h1>Account Settings</h1>
-                        </div>
-                        <div className="dealer-card full-width">
-                            <div className="card-header">
-                                <h3>Profile Information</h3>
-                            </div>
-                            <div style={{ padding: '1.5rem' }}>
-                                <div className="form-group" style={{ marginBottom: '1rem' }}>
-                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500' }}>Full Name</label>
-                                    <input
-                                        type="text"
-                                        className="form-input"
-                                        value={dealerProfileForm.name}
-                                        onChange={(e) => setDealerProfileForm({ ...dealerProfileForm, name: e.target.value })}
-                                        placeholder="Enter your name"
-                                        style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #ddd' }}
-                                    />
-                                </div>
-                                <div className="form-group" style={{ marginBottom: '1rem' }}>
-                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500' }}>Phone Number</label>
-                                    <input
-                                        type="tel"
-                                        className="form-input"
-                                        value={dealerProfileForm.phone}
-                                        onChange={(e) => setDealerProfileForm({ ...dealerProfileForm, phone: e.target.value })}
-                                        placeholder="Enter phone number"
-                                        style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #ddd' }}
-                                    />
-                                </div>
-                                <div className="form-group" style={{ marginBottom: '1rem' }}>
-                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500' }}>Company Name</label>
-                                    <input
-                                        type="text"
-                                        className="form-input"
-                                        value={dealerProfileForm.companyName}
-                                        onChange={(e) => setDealerProfileForm({ ...dealerProfileForm, companyName: e.target.value })}
-                                        placeholder="Enter company name"
-                                        style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #ddd' }}
-                                    />
-                                </div>
-                                <div className="form-group" style={{ marginBottom: '1rem' }}>
-                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500' }}>GSTIN</label>
-                                    <input
-                                        type="text"
-                                        className="form-input"
-                                        value={dealerProfileForm.gstNumber}
-                                        onChange={(e) => setDealerProfileForm({ ...dealerProfileForm, gstNumber: e.target.value })}
-                                        placeholder="Enter GSTIN"
-                                        style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #ddd' }}
-                                    />
-                                </div>
-                                <div className="form-group" style={{ marginBottom: '1rem' }}>
-                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500' }}>Email</label>
-                                    <input
-                                        type="email"
-                                        className="form-input"
-                                        value={user?.email || ''}
-                                        readOnly
-                                        style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #ddd', opacity: 0.7 }}
-                                    />
-                                    <small style={{ color: '#888', fontSize: '12px' }}>Email cannot be changed</small>
-                                </div>
-
-                                {saveMessage && (
-                                    <div style={{
-                                        padding: '0.75rem',
-                                        marginBottom: '1rem',
-                                        borderRadius: '8px',
-                                        backgroundColor: saveMessage.includes('Error') || saveMessage.includes('Failed') ? '#fee2e2' : '#d1fae5',
-                                        color: saveMessage.includes('Error') || saveMessage.includes('Failed') ? '#dc2626' : '#059669'
-                                    }}>
-                                        {saveMessage}
+                            {quotes.length > 0 ? (
+                                <section className="dlr-card">
+                                    <div className="dlr-table-wrap">
+                                        <table className="dlr-table">
+                                            <thead>
+                                                <tr><th scope="col">Quote</th><th scope="col">Date</th><th scope="col">Products</th><th scope="col">Quantity</th><th scope="col">Estimate</th><th scope="col">Status</th><th scope="col"><span className="dlr-sr-only">Actions</span></th></tr>
+                                            </thead>
+                                            <tbody>
+                                                {quotes.map(quote => (
+                                                    <tr key={quote.id}>
+                                                        <td><strong>{quoteNumber(quote)}</strong></td>
+                                                        <td>{formatDate(quote.createdAt)}</td>
+                                                        <td className="dlr-cell-clip">{quoteSummary(quote)}</td>
+                                                        <td>{quoteQty(quote)} sheets</td>
+                                                        <td>{quote.totalAmount ? formatPrice(Number(quote.totalAmount)) : '—'}</td>
+                                                        <td><Status value={quote.status} /></td>
+                                                        <td className="dlr-cell-action">
+                                                            {quote.status === 'APPROVED' && <button type="button" className="dlr-btn dlr-btn--primary dlr-btn--sm" onClick={() => setConfirmQuote(quote)}>Convert to order</button>}
+                                                            <button type="button" className="dlr-link" onClick={() => setPanel({ kind: 'quote', quote })}>View <ArrowRight aria-hidden="true" /></button>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
                                     </div>
-                                )}
+                                </section>
+                            ) : isLoadingQuotes ? listState(true, '') : (
+                                <section className="dlr-feature dlr-feature--art">
+                                    <QuoteArt />
+                                    <div className="dlr-feature-copy">
+                                        <h2>No quotes yet</h2>
+                                        <p>Request pricing for a laminate, quantity and delivery timeline.</p>
+                                        <button type="button" className="dlr-btn dlr-btn--primary" onClick={openQuoteForm}><Plus aria-hidden="true" /> Request a quote</button>
+                                    </div>
+                                </section>
+                            )}
+                        </>
+                    )}
 
-                                <button
-                                    className="btn btn-primary"
-                                    onClick={handleSaveDealerProfile}
-                                    disabled={isSavingProfile}
-                                    style={{ marginTop: '0.5rem' }}
-                                >
-                                    {isSavingProfile ? 'Saving...' : 'Save Profile'}
-                                </button>
-                            </div>
+                    {activeTab === 'inventory' && (
+                        <>
+                            <div className="dlr-page-head"><h1>Stock status</h1></div>
+                            <section className="dlr-feature dlr-feature--art">
+                                <span className="dlr-sheets-tile"><SheetsArt /></span>
+                                <div className="dlr-feature-copy">
+                                    <h2>Stock information unavailable</h2>
+                                    <p>Request a quote to check availability for a specific laminate.</p>
+                                    <button type="button" className="dlr-btn dlr-btn--primary" onClick={openQuoteForm}>Request a quote <ArrowRight aria-hidden="true" /></button>
+                                </div>
+                            </section>
+                            <button type="button" className="dlr-link dlr-link--lg dlr-back" onClick={() => goTo('overview')}>Back to dashboard <ArrowRight aria-hidden="true" /></button>
+                        </>
+                    )}
+
+                    {activeTab === 'partner' && (
+                        <>
+                            <div className="dlr-page-head"><h1>Partner program</h1></div>
+                            <section className="dlr-tier-summary" aria-label="Your partner status">
+                                <h2>{tier.name} partner</h2>
+                                <div><span>Dealer discount</span><strong>{tier.discount}%</strong></div>
+                                <div><span>Credit limit</span><strong>{formatPrice(creditLimit)}</strong></div>
+                                <div className="dlr-tier-progress">
+                                    {nextTier ? (
+                                        <>
+                                            <span>{formatLakh(toNextTier)} to reach {nextTier.name}</span>
+                                            <span className="dlr-progress" role="progressbar" aria-label={`Progress to ${nextTier.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(tierProgress)}><span style={{ width: `${tierProgress}%` }} /></span>
+                                        </>
+                                    ) : <span>You’re on our highest tier.</span>}
+                                </div>
+                            </section>
+
+                            <section className="dlr-section">
+                                <h2 className="dlr-section-title">Compare tiers</h2>
+                                <div className="dlr-card dlr-table-wrap">
+                                    <table className="dlr-table dlr-table--tiers">
+                                        <thead>
+                                            <tr><th scope="col">Tier</th><th scope="col">Credit limit</th><th scope="col">Discount</th><th scope="col">Savings on ₹1 lakh</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            {TIERS.map(t => (
+                                                <tr key={t.name} className={t.name === tier.name ? 'is-current' : undefined}>
+                                                    <th scope="row">{t.name}{t.name === tier.name && <span className="dlr-current">Current</span>}</th>
+                                                    <td>{t.range}</td>
+                                                    <td className="dlr-num">{t.discount}%</td>
+                                                    <td className="dlr-num">{formatPrice(t.discount * 1000)}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+
+                            <section className="dlr-section">
+                                <h2 className="dlr-section-title">Partner benefits</h2>
+                                <ul className="dlr-card dlr-benefits">
+                                    {BENEFITS.map(({ icon: Icon, title, text }) => (
+                                        <li key={title}>
+                                            <Icon aria-hidden="true" />
+                                            <span><strong>{title}</strong><span>{text}</span></span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+
+                            <section className="dlr-next-tier">
+                                <div>
+                                    <h2>{nextTier ? `Move toward ${nextTier.name}` : 'You’re a Gold partner'}</h2>
+                                    <p>{nextTier ? `${nextTier.name} starts at a ${formatLakh(nextTier.min)} credit limit.` : `You get our highest dealer discount of ${tier.discount}%.`}</p>
+                                </div>
+                                <button type="button" className="dlr-btn dlr-btn--light" onClick={() => setPanel({ kind: 'credit' })}>Request credit increase</button>
+                            </section>
+                        </>
+                    )}
+
+                    {activeTab === 'settings' && (
+                        <>
+                            <div className="dlr-page-head"><h1>Account settings</h1></div>
+                            <form className="dlr-settings" onSubmit={handleSaveProfile}>
+                                <div className="dlr-settings-grid">
+                                    <fieldset className="dlr-card dlr-fieldset">
+                                        <legend>Contact details</legend>
+                                        <label className="dlr-field">
+                                            <span>Full name</span>
+                                            <input name="name" autoComplete="name" value={profile.name} onChange={e => setProfile({ ...profile, name: e.target.value })} required />
+                                        </label>
+                                        <label className="dlr-field">
+                                            <span>Phone number</span>
+                                            <input type="tel" name="phone" autoComplete="tel" value={profile.phone} onChange={e => setProfile({ ...profile, phone: e.target.value })} />
+                                        </label>
+                                    </fieldset>
+                                    <fieldset className="dlr-card dlr-fieldset">
+                                        <legend>Business details</legend>
+                                        <label className="dlr-field">
+                                            <span>Company name</span>
+                                            <input name="companyName" autoComplete="organization" value={profile.companyName} onChange={e => setProfile({ ...profile, companyName: e.target.value })} />
+                                        </label>
+                                        <label className="dlr-field">
+                                            <span>GSTIN</span>
+                                            <input name="gstNumber" autoComplete="off" spellCheck={false} value={profile.gstNumber} onChange={e => setProfile({ ...profile, gstNumber: e.target.value.toUpperCase() })} />
+                                        </label>
+                                    </fieldset>
+                                </div>
+                                <div className="dlr-readonly">
+                                    <span>Sign-in email</span>
+                                    <strong>{user?.email}</strong>
+                                    <small>Read only</small>
+                                </div>
+                                <div className="dlr-settings-foot">
+                                    <button type="submit" className="dlr-btn dlr-btn--primary dlr-btn--wide" disabled={isSavingProfile}>{isSavingProfile ? 'Saving…' : 'Save profile'}</button>
+                                </div>
+                            </form>
+                        </>
+                    )}
+                </main>
+            </div>
+
+            {panel?.kind === 'quote-new' && (
+                <Drawer
+                    id="dlr-quote-new"
+                    title="Request a quote"
+                    onClose={() => setPanel(null)}
+                    onSubmit={handleCreateQuote}
+                    footer={<>
+                        <button type="button" className="dlr-btn dlr-btn--ghost" onClick={() => setPanel(null)}>Cancel</button>
+                        <button type="submit" className="dlr-btn dlr-btn--primary" disabled={isSubmittingQuote}>{isSubmittingQuote ? 'Sending…' : 'Submit quote request'}</button>
+                    </>}
+                >
+                    <section className="dlr-drawer-section">
+                        <div className="dlr-drawer-section-head"><h3>Business details</h3><span className="dlr-tag">From your profile</span></div>
+                        <dl className="dlr-facts">
+                            <div><dt>Company</dt><dd>{user?.companyName || '—'}</dd></div>
+                            <div><dt>GSTIN</dt><dd>{user?.gstNumber || '—'}</dd></div>
+                            <div><dt>Contact</dt><dd>{user?.name || '—'}</dd></div>
+                            <div><dt>Phone</dt><dd>{user?.phone || '—'}</dd></div>
+                        </dl>
+                    </section>
+                    <section className="dlr-drawer-section">
+                        <div className="dlr-drawer-section-head"><h3>Product requirements</h3></div>
+                        <label className="dlr-field dlr-field--plain">
+                            <span>Product</span>
+                            <select value={quoteForm.productId} onChange={e => setQuoteForm({ ...quoteForm, productId: e.target.value })} required>
+                                <option value="">{products.length ? 'Select a product' : 'No products available'}</option>
+                                {products.map(p => <option key={p.id} value={p.id}>{p.name}{p.sku ? ` (${p.sku})` : ''}</option>)}
+                            </select>
+                        </label>
+                        <div className="dlr-field-row">
+                            <label className="dlr-field dlr-field--plain">
+                                <span>Quantity (sheets)</span>
+                                <input type="number" inputMode="numeric" min="1" value={quoteForm.quantity} onChange={e => setQuoteForm({ ...quoteForm, quantity: e.target.value })} required />
+                            </label>
+                            <label className="dlr-field dlr-field--plain">
+                                <span>Timeline</span>
+                                <select value={quoteForm.timeline} onChange={e => setQuoteForm({ ...quoteForm, timeline: e.target.value })}>
+                                    <option value="">Select timeline</option>
+                                    {TIMELINES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                                </select>
+                            </label>
                         </div>
-                    </div>
-                )}
+                        <label className="dlr-field dlr-field--plain">
+                            <span>Additional notes (optional)</span>
+                            <textarea rows={4} placeholder="Any specific requirements or instructions" value={quoteForm.notes} onChange={e => setQuoteForm({ ...quoteForm, notes: e.target.value })} />
+                        </label>
+                    </section>
+                </Drawer>
+            )}
 
-                {/* Quotations Tab */}
-                {activeTab === 'quotes' && (
-                    <div className="dealer-content">
-                        <div className="dealer-header">
-                            <div>
-                                <h1>General Quotations</h1>
-                                <p>Manage and track your custom price requests</p>
-                            </div>
-                            <button onClick={() => openQuoteModal()} className="btn btn-primary">
-                                <Plus size={18} />
-                                New Quote Request
-                            </button>
-                        </div>
-
-                        <div className="dealer-card full-width">
-                            <table className="products-table">
-                                <thead>
-                                    <tr>
-                                        <th>Quote #</th>
-                                        <th>Date</th>
-                                        <th>Products</th>
-                                        <th>Total Items</th>
-                                        <th>Estimated Amount</th>
-                                        <th>Status</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
+            {panel?.kind === 'quote' && (
+                <Drawer
+                    id="dlr-quote"
+                    title={`Quote ${quoteNumber(panel.quote)}`}
+                    onClose={() => setPanel(null)}
+                    footer={<>
+                        <button type="button" className="dlr-btn dlr-btn--ghost" onClick={() => setPanel(null)}>Close</button>
+                        {panel.quote.status === 'APPROVED' && <button type="button" className="dlr-btn dlr-btn--primary" onClick={() => setConfirmQuote(panel.quote)}>Convert to order</button>}
+                    </>}
+                >
+                    <dl className="dlr-facts dlr-facts--three">
+                        <div><dt>Status</dt><dd><Status value={panel.quote.status} /></dd></div>
+                        <div><dt>Requested</dt><dd>{formatDate(panel.quote.createdAt)}</dd></div>
+                        <div><dt>Estimate</dt><dd>{panel.quote.totalAmount ? formatPrice(Number(panel.quote.totalAmount)) : 'Awaiting price'}</dd></div>
+                    </dl>
+                    <section className="dlr-drawer-section">
+                        <div className="dlr-drawer-section-head"><h3>Items</h3></div>
+                        <div className="dlr-table-wrap dlr-table-wrap--boxed">
+                            <table className="dlr-table dlr-table--compact">
+                                <thead><tr><th scope="col">Product</th><th scope="col">Quantity</th><th scope="col">Price</th><th scope="col">Total</th></tr></thead>
                                 <tbody>
-                                    {realQuotes.length > 0 ? (
-                                        realQuotes.map((quote: any) => (
-                                            <tr key={quote.id}>
-                                                <td data-label="Quote #"><strong>{quote.quoteNumber || quote.id.slice(-8)}</strong></td>
-                                                <td data-label="Date">{new Date(quote.createdAt).toLocaleDateString()}</td>
-                                                <td data-label="Products">
-                                                    <div style={{ maxWidth: '250px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                        {quote.items?.[0]?.product?.name || 'Custom Request'}
-                                                        {quote.items?.length > 1 ? ` (+${quote.items.length - 1} more)` : ''}
-                                                    </div>
-                                                </td>
-                                                <td data-label="Total Items">{quote.items?.reduce((acc: number, item: any) => acc + item.requestedQty, 0) || 0} sheets</td>
-                                                <td data-label="Amount" className="dealer-price">{formatPrice(quote.totalAmount || 0)}</td>
-                                                <td data-label="Status">
-                                                    <span className={`status-badge ${quote.status?.toLowerCase()}`}>
-                                                        {quote.status}
-                                                    </span>
-                                                </td>
-                                                <td data-label="Action">
-                                                    <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                                                        <button
-                                                            type="button"
-                                                            className="btn btn-ghost btn-sm"
-                                                            onClick={() => handleViewQuoteDetails(quote)}
-                                                        >
-                                                            View Details
-                                                        </button>
-                                                        {quote.status === 'APPROVED' && (
-                                                            <button
-                                                                className="btn btn-primary btn-sm"
-                                                                onClick={() => handleConvertQuoteToOrder(quote)}
-                                                                disabled={isConverting}
-                                                            >
-                                                                {isConverting ? 'Converting...' : 'Convert to Order'}
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    ) : (
-                                        <tr>
-                                            <td colSpan={7} style={{ textAlign: 'center', padding: '3rem' }}>
-                                                {isLoadingQuotes ? (
-                                                    <div className="loading-spinner">Loading quotations...</div>
-                                                ) : (
-                                                    <div className="empty-state">
-                                                        <FileText size={48} style={{ opacity: 0.2, marginBottom: '1rem' }} />
-                                                        <p>No quotations found.</p>
-                                                        <button onClick={() => openQuoteModal()} className="btn btn-outline btn-sm" style={{ marginTop: '1rem' }}>
-                                                            Request Your First Quote
-                                                        </button>
-                                                    </div>
-                                                )}
-                                            </td>
+                                    {(panel.quote.items || []).map((item: any) => (
+                                        <tr key={item.id}>
+                                            <td>{item.product?.name || 'Custom product'}{item.product?.sku && <small className="dlr-sku">{item.product.sku}</small>}</td>
+                                            <td>{item.requestedQty} sheets</td>
+                                            <td>{item.quotedPrice ? formatPrice(Number(item.quotedPrice)) : 'Pending'}</td>
+                                            <td>{item.quotedPrice ? formatPrice(Number(item.quotedPrice) * Number(item.requestedQty)) : 'Pending'}</td>
                                         </tr>
-                                    )}
+                                    ))}
                                 </tbody>
                             </table>
                         </div>
-                    </div>
-                )}
-
-                {/* Orders Tab */}
-                {activeTab === 'orders' && (
-                    <div className="dealer-content">
-                        <div className="dealer-header">
-                            <div>
-                                <h1>My Orders</h1>
-                                <p>Track and manage your purchase orders</p>
-                            </div>
-                        </div>
-                        <div className="dealer-card full-width">
-                            <div className="table-container">
-                                <table className="dealer-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Order #</th>
-                                            <th>Date</th>
-                                            <th>Items</th>
-                                            <th>Total Amount</th>
-                                            <th>Status</th>
-                                            <th>Payment</th>
-                                            <th>Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {orders.length > 0 ? (
-                                            orders.map((order: any) => (
-                                                <tr key={order.id}>
-                                                    <td data-label="Order #" style={{ fontWeight: '600', color: '#8b5e3c' }}>{order.orderNumber || order.id.slice(-8)}</td>
-                                                    <td data-label="Date">{new Date(order.createdAt).toLocaleDateString()}</td>
-                                                    <td data-label="Items">{order.items?.length || 0} items</td>
-                                                    <td data-label="Total Amount" className="dealer-price">{formatPrice(order.totalAmount || 0)}</td>
-                                                    <td data-label="Status">
-                                                        <span className={`status-badge ${order.status?.toLowerCase()}`}>
-                                                            {order.status}
-                                                        </span>
-                                                    </td>
-                                                    <td data-label="Payment">
-                                                        <span className={`status-badge ${order.paymentStatus?.toLowerCase() || 'pending'}`}>
-                                                            {order.paymentStatus || 'PENDING'}
-                                                        </span>
-                                                    </td>
-                                                    <td data-label="Action">
-                                                        <button
-                                                            className="btn btn-ghost btn-sm"
-                                                            onClick={() => openOrderDetails(order)}
-                                                        >
-                                                            View Details
-                                                        </button>
-                                                    </td>
-                                                </tr>
-                                            ))
-                                        ) : (
-                                            <tr>
-                                                <td colSpan={7} style={{ textAlign: 'center', padding: '3rem' }}>
-                                                    {isLoadingOrders ? (
-                                                        <div className="loading-spinner">Loading orders...</div>
-                                                    ) : (
-                                                        <div className="empty-state">
-                                                            <Package size={48} style={{ opacity: 0.2, marginBottom: '1rem' }} />
-                                                            <p>No orders found.</p>
-                                                            <button onClick={() => setActiveTab('pricing')} className="btn btn-outline btn-sm" style={{ marginTop: '1rem' }}>
-                                                                Browse Products
-                                                            </button>
-                                                        </div>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Other tabs placeholder */}
-                {['inventory', 'history'].includes(activeTab) && (
-                    <div className="dealer-content">
-                        <div className="dealer-header">
-                            <h1>{activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}</h1>
-                        </div>
-                        <div className="dealer-card full-width">
-                            <div className="placeholder-content">
-                                <Package size={48} />
-                                <h3>{activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}</h3>
-                                <p>This section displays your {activeTab} information.</p>
-                                <button onClick={() => setActiveTab('overview')} className="btn btn-primary">Back to Dashboard</button>
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </main>
-
-            {/* Direct Quote Modal */}
-            {showQuoteModal && (
-                <div className="modal-overlay" onClick={() => setShowQuoteModal(false)}>
-                    <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '600px' }}>
-                        <div className="modal-header">
-                            <h2>Request a Quote</h2>
-                            <button className="close-btn" onClick={() => setShowQuoteModal(false)}>×</button>
-                        </div>
-                        <form onSubmit={handleCreateQuote} className="modal-body">
-                            <div className="order-detail-section">
-                                <h4>Business Details (Auto-filled)</h4>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
-                                    <div>
-                                        <label style={{ fontSize: '0.8rem', color: '#666' }}>Company</label>
-                                        <p><strong>{user?.companyName || 'N/A'}</strong></p>
-                                    </div>
-                                    <div>
-                                        <label style={{ fontSize: '0.8rem', color: '#666' }}>GSTIN</label>
-                                        <p><strong>{user?.gstNumber || 'N/A'}</strong></p>
-                                    </div>
-                                    <div>
-                                        <label style={{ fontSize: '0.8rem', color: '#666' }}>Contact Person</label>
-                                        <p><strong>{user?.name}</strong></p>
-                                    </div>
-                                    <div>
-                                        <label style={{ fontSize: '0.8rem', color: '#666' }}>Phone</label>
-                                        <p><strong>{user?.phone}</strong></p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="order-detail-section">
-                                <h4>Product Requirements</h4>
-                                <div className="form-group" style={{ marginBottom: '1rem' }}>
-                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500' }}>Product</label>
-                                    <select
-                                        className="form-input"
-                                        value={quoteFormData.productId}
-                                        onChange={(e) => {
-                                            const selectedProduct = products.find(p => p.id === e.target.value);
-                                            setQuoteFormData({
-                                                ...quoteFormData,
-                                                productId: e.target.value,
-                                                productName: selectedProduct?.name || ''
-                                            });
-                                        }}
-                                        required
-                                        style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #ddd', background: 'white' }}
-                                    >
-                                        <option value="">Select a product</option>
-                                        {products.map(product => (
-                                            <option key={product.id} value={product.id}>
-                                                {product.name} ({product.sku})
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                                    <div className="form-group" style={{ marginBottom: '1rem' }}>
-                                        <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500' }}>Quantity (Sheets)</label>
-                                        <input
-                                            type="number"
-                                            className="form-input"
-                                            value={quoteFormData.quantity}
-                                            onChange={(e) => setQuoteFormData({ ...quoteFormData, quantity: parseInt(e.target.value) })}
-                                            min="1"
-                                            required
-                                            style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #ddd' }}
-                                        />
-                                    </div>
-                                    <div className="form-group" style={{ marginBottom: '1rem' }}>
-                                        <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500' }}>Timeline</label>
-                                        <select
-                                            className="form-input"
-                                            value={quoteFormData.timeline}
-                                            onChange={(e) => setQuoteFormData({ ...quoteFormData, timeline: e.target.value })}
-                                            style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #ddd', background: 'white' }}
-                                        >
-                                            <option value="">Select timeline</option>
-                                            <option value="immediate">Immediate</option>
-                                            <option value="2-weeks">Within 2 weeks</option>
-                                            <option value="1-month">Within 1 month</option>
-                                            <option value="planning">Planning phase</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div className="form-group" style={{ marginBottom: '1rem' }}>
-                                    <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '500' }}>Additional Notes</label>
-                                    <textarea
-                                        className="form-input"
-                                        placeholder="Any specific requirements or instructions"
-                                        value={quoteFormData.notes}
-                                        onChange={(e) => setQuoteFormData({ ...quoteFormData, notes: e.target.value })}
-                                        rows={3}
-                                        style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #ddd' }}
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="modal-footer" style={{ marginTop: '1rem' }}>
-                                <button type="button" className="btn btn-outline" onClick={() => setShowQuoteModal(false)}>Cancel</button>
-                                <button type="submit" className="btn btn-primary" disabled={quoteLoading}>
-                                    {quoteLoading ? 'Submitting...' : 'Submit Quote Request'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-            {/* Quote Details Modal */}
-            {showDetailsModal && selectedQuote && (
-                <div className="modal-overlay" onClick={() => setShowDetailsModal(false)}>
-                    <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '800px' }}>
-                        <div className="modal-header">
-                            <h2>Quote Details: {selectedQuote.quoteNumber || selectedQuote.id.slice(-8)}</h2>
-                            <button className="close-btn" onClick={() => setShowDetailsModal(false)}>×</button>
-                        </div>
-                        <div className="modal-body">
-                            <div className="order-header-info">
-                                <div className="info-item">
-                                    <span className="label">Status</span>
-                                    <span className={`status-badge ${selectedQuote.status?.toLowerCase()}`}>{selectedQuote.status}</span>
-                                </div>
-                                <div className="info-item">
-                                    <span className="label">Date</span>
-                                    <span>{new Date(selectedQuote.createdAt).toLocaleDateString()}</span>
-                                </div>
-                                <div className="info-item">
-                                    <span className="label">Total Amount</span>
-                                    <span className="dealer-price">{formatPrice(selectedQuote.totalAmount || 0)}</span>
-                                </div>
-                            </div>
-
-                            <div className="order-detail-section">
-                                <h4>Items</h4>
-                                <table className="products-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Product</th>
-                                            <th>SKU</th>
-                                            <th>Requested Qty</th>
-                                            <th>Quoted Price</th>
-                                            <th>Total</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {selectedQuote.items?.map((item: any) => (
-                                            <tr key={item.id}>
-                                                <td data-label="Product">{item.product?.name || 'Custom Product'}</td>
-                                                <td data-label="SKU">{item.product?.sku || 'N/A'}</td>
-                                                <td data-label="Requested Qty">{item.requestedQty} sheets</td>
-                                                <td data-label="Quoted Price">{item.quotedPrice ? formatPrice(item.quotedPrice) : 'Pending'}</td>
-                                                <td data-label="Total">{item.quotedPrice ? formatPrice(item.quotedPrice * item.requestedQty) : 'Pending'}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            {selectedQuote.notes && (
-                                <div className="order-detail-section">
-                                    <h4>Notes</h4>
-                                    <div style={{ padding: '1rem', background: '#f9fafb', borderRadius: '8px', border: '1px solid #eee' }}>
-                                        {selectedQuote.notes}
-                                    </div>
-                                </div>
-                            )}
-
-                            {selectedQuote.adminNotes && (
-                                <div className="order-detail-section">
-                                    <h4>Admin Feedback</h4>
-                                    <div style={{ padding: '1rem', background: '#fffbeb', borderRadius: '8px', border: '1px solid #fde68a', color: '#92400e' }}>
-                                        {selectedQuote.adminNotes}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                        <div className="modal-footer">
-                            <button className="btn btn-outline" onClick={() => setShowDetailsModal(false)}>Close</button>
-                            {selectedQuote.status === 'APPROVED' && (
-                                <button
-                                    className="btn btn-primary"
-                                    onClick={() => handleConvertQuoteToOrder(selectedQuote)}
-                                    disabled={isConverting}
-                                >
-                                    {isConverting ? 'Converting...' : 'Convert to Order'}
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                </div>
+                    </section>
+                    {panel.quote.notes && (
+                        <section className="dlr-drawer-section">
+                            <div className="dlr-drawer-section-head"><h3>Your notes</h3></div>
+                            <p className="dlr-note">{panel.quote.notes}</p>
+                        </section>
+                    )}
+                    {panel.quote.adminNotes && (
+                        <section className="dlr-drawer-section">
+                            <div className="dlr-drawer-section-head"><h3>Reply from Homelia</h3></div>
+                            <p className="dlr-note dlr-note--reply">{panel.quote.adminNotes}</p>
+                        </section>
+                    )}
+                </Drawer>
             )}
 
-            {/* Confirmation Modal */}
-            {showConfirmModal && quoteToConvert && (
-                <div className="modal-overlay">
-                    <div className="modal-content" style={{ maxWidth: '400px', textAlign: 'center' }}>
-                        <div className="modal-header" style={{ justifyContent: 'center', borderBottom: 'none', paddingBottom: 0 }}>
-                            <div style={{ background: '#fef3c7', padding: '1rem', borderRadius: '50%', color: '#d97706', marginBottom: '1rem' }}>
-                                <TrendingUp size={32} />
-                            </div>
-                        </div>
-                        <h2 style={{ marginBottom: '0.5rem' }}>Confirm Conversion</h2>
-                        <p style={{ color: '#666', marginBottom: '1.5rem' }}>
-                            Are you sure you want to convert quote <strong>{quoteToConvert.quoteNumber || quoteToConvert.id.slice(-8)}</strong> to a firm order?
-                        </p>
-                        <div className="modal-footer" style={{ borderTop: 'none', justifyContent: 'center', gap: '1rem' }}>
-                            <button
-                                className="btn btn-outline"
-                                onClick={() => setShowConfirmModal(false)}
-                                disabled={isConverting}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                className="btn btn-primary"
-                                onClick={executeConversion}
-                                disabled={isConverting}
-                            >
-                                {isConverting ? 'Converting...' : 'Confirm Order'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-            {/* Order Details Modal */}
-            {showOrderDetailsModal && selectedOrder && (
-                <div className="modal-overlay" style={{ zIndex: 9999 }} onClick={() => setShowOrderDetailsModal(false)}>
-                    <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '800px' }}>
-                        <div className="modal-header">
-                            <h2>Order Details: {selectedOrder.orderNumber || selectedOrder.id.slice(-8)}</h2>
-                            <button className="close-btn" onClick={() => setShowOrderDetailsModal(false)}>×</button>
-                        </div>
-                        <div className="modal-body">
-                            <div className="order-header-info">
-                                <div className="info-item">
-                                    <span className="label">Status</span>
-                                    <span className={`status-badge ${selectedOrder.status?.toLowerCase()}`}>{selectedOrder.status}</span>
-                                </div>
-                                <div className="info-item">
-                                    <span className="label">Date</span>
-                                    <span>{new Date(selectedOrder.createdAt).toLocaleDateString()}</span>
-                                </div>
-                                <div className="info-item">
-                                    <span className="label">Total Amount</span>
-                                    <span className="dealer-price">{formatPrice(selectedOrder.totalAmount || 0)}</span>
-                                </div>
-                            </div>
-
-                            <div className="order-detail-section">
-                                <h4>Items</h4>
-                                <table className="products-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Product</th>
-                                            <th>Qty</th>
-                                            <th>Unit Price</th>
-                                            <th>Tax</th>
-                                            <th>Total</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {selectedOrder.items?.map((item: any) => (
-                                            <tr key={item.id}>
-                                                <td data-label="Product">{item.product?.name || 'Product'}</td>
-                                                <td data-label="Qty">{item.quantity} sheets</td>
-                                                <td data-label="Unit Price">{formatPrice(item.unitPrice)}</td>
-                                                <td data-label="Tax">{formatPrice(item.taxAmount)}</td>
-                                                <td data-label="Total">{formatPrice(item.totalPrice)}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            <div className="order-detail-section">
-                                <h4>Financials</h4>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                                    <div className="info-item">
-                                        <span className="label">Subtotal</span>
-                                        <span>{formatPrice(selectedOrder.subtotal)}</span>
-                                    </div>
-                                    <div className="info-item">
-                                        <span className="label">Freight Charges</span>
-                                        <span>{formatPrice(selectedOrder.freightCharges)}</span>
-                                    </div>
-                                    <div className="info-item">
-                                        <span className="label">Total Tax</span>
-                                        <span>{formatPrice(selectedOrder.totalTax)}</span>
-                                    </div>
-                                    <div className="info-item">
-                                        <span className="label" style={{ fontWeight: 'bold' }}>Grand Total</span>
-                                        <span className="dealer-price">{formatPrice(selectedOrder.totalAmount)}</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {selectedOrder.shippingAddress && (
-                                <div className="order-detail-section">
-                                    <h4>Shipping Address</h4>
-                                    <div style={{ padding: '1rem', background: '#f9fafb', borderRadius: '8px', border: '1px solid #eee' }}>
-                                        <p>{selectedOrder.shippingAddress.street}</p>
-                                        <p>{selectedOrder.shippingAddress.city}, {selectedOrder.shippingAddress.state} - {selectedOrder.shippingAddress.zip}</p>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                        <div className="modal-footer">
-                            <button className="btn btn-outline" onClick={() => setShowOrderDetailsModal(false)}>Close</button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Credit Request Modal */}
-            {showCreditRequestModal && (
-                <div className="modal-overlay" onClick={() => setShowCreditRequestModal(false)}>
-                    <div className="modal-content" onClick={e => e.stopPropagation()}>
-                        <div className="modal-header">
-                            <h2>Request Credit Limit Increase</h2>
-                            <button className="close-btn" onClick={() => setShowCreditRequestModal(false)}>
-                                <X size={24} />
-                            </button>
-                        </div>
-
-                        {/* Request History Section */}
-                        {myCreditRequests.length > 0 && (
-                            <div style={{ padding: '1rem 1.5rem', borderBottom: '1px solid #E8E6E3', background: '#FAF9F8' }}>
-                                <h4 style={{
-                                    fontSize: '0.75rem',
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.08em',
-                                    color: '#57534E',
-                                    marginBottom: '0.75rem',
-                                    fontWeight: 600
-                                }}>
-                                    Your Previous Requests
-                                </h4>
-                                <div style={{ maxHeight: '150px', overflowY: 'auto' }}>
-                                    {myCreditRequests.slice(0, 5).map((req: any) => (
-                                        <div
-                                            key={req.id}
-                                            style={{
-                                                display: 'flex',
-                                                justifyContent: 'space-between',
-                                                alignItems: 'center',
-                                                padding: '0.5rem 0',
-                                                borderBottom: '1px solid #F0EFE8'
-                                            }}
-                                        >
-                                            <div>
-                                                <span style={{ fontWeight: 500, color: '#1C1917' }}>
-                                                    {formatPrice(req.amount)}
-                                                </span>
-                                                <span style={{ fontSize: '0.75rem', color: '#78716C', marginLeft: '0.5rem' }}>
-                                                    {new Date(req.createdAt).toLocaleDateString()}
-                                                </span>
-                                            </div>
-                                            <span style={{
-                                                padding: '0.25rem 0.75rem',
-                                                borderRadius: '4px',
-                                                fontSize: '0.65rem',
-                                                fontWeight: 600,
-                                                textTransform: 'uppercase',
-                                                letterSpacing: '0.03em',
-                                                background: req.status === 'APPROVED' ? '#E8F0E8' :
-                                                    req.status === 'REJECTED' ? '#F5E8E8' : '#F5F0E8',
-                                                color: req.status === 'APPROVED' ? '#5A7A5A' :
-                                                    req.status === 'REJECTED' ? '#8A4A4A' : '#9A7A4A'
-                                            }}>
-                                                {req.status}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-
-                        <form onSubmit={handleRequestCredit}>
-                            <div className="form-group">
-                                <label>Requested New Limit (₹)</label>
-                                <input
-                                    type="number"
-                                    className="form-input"
-                                    value={creditRequestAmount}
-                                    onChange={e => setCreditRequestAmount(e.target.value)}
-                                    min={1}
-                                    required
-                                    placeholder="Enter total desired limit"
-                                />
-                                <small style={{ color: '#666', display: 'block', marginTop: '0.5rem' }}>
-                                    Current Limit: {formatPrice(user?.creditLimit ? Number(user.creditLimit) : dealerStats.creditLimit)}
-                                </small>
-                            </div>
-                            <div className="form-group" style={{ marginTop: '1rem' }}>
-                                <label>Notes / Reason</label>
-                                <textarea
-                                    className="form-input"
-                                    value={creditRequestNotes}
-                                    onChange={e => setCreditRequestNotes(e.target.value)}
-                                    placeholder="Why do you need this increase?"
-                                    rows={3}
-                                />
-                            </div>
-                            <div className="modal-actions" style={{ marginTop: '1.5rem' }}>
-                                <button type="button" className="btn btn-outline" onClick={() => setShowCreditRequestModal(false)}>
-                                    Cancel
-                                </button>
-                                <button type="submit" className="btn btn-primary" disabled={isSubmittingCredit}>
-                                    {isSubmittingCredit ? 'Submitting...' : 'Submit Request'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {/* Toast Notification */}
-            {toast && (
-                <div
-                    style={{
-                        position: 'fixed',
-                        top: '20px',
-                        right: '20px',
-                        padding: '1rem 1.5rem',
-                        borderRadius: '8px',
-                        backgroundColor: toast.type === 'success' ? '#5A7A5A' : '#8A4A4A',
-                        color: 'white',
-                        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.25)',
-                        zIndex: 9999,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.75rem',
-                        maxWidth: '400px',
-                        animation: 'slideIn 0.3s ease'
-                    }}
+            {panel?.kind === 'order' && (
+                <Drawer
+                    id="dlr-order"
+                    title={`Order ${orderNumber(panel.order)}`}
+                    onClose={() => setPanel(null)}
+                    footer={<button type="button" className="dlr-btn dlr-btn--ghost" onClick={() => setPanel(null)}>Close</button>}
                 >
-                    <span style={{ fontSize: '1.25rem' }}>{toast.type === 'success' ? '✓' : '✕'}</span>
-                    <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>{toast.message}</span>
-                    <button
-                        onClick={() => setToast(null)}
-                        style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: 'white',
-                            cursor: 'pointer',
-                            marginLeft: 'auto',
-                            fontSize: '1.25rem',
-                            opacity: 0.7
-                        }}
-                    >
-                        ×
-                    </button>
+                    <dl className="dlr-facts dlr-facts--three">
+                        <div><dt>Status</dt><dd><Status value={panel.order.status} /></dd></div>
+                        <div><dt>Payment</dt><dd><Status value={panel.order.paymentStatus} /></dd></div>
+                        <div><dt>Placed</dt><dd>{formatDate(panel.order.createdAt)}</dd></div>
+                    </dl>
+                    <section className="dlr-drawer-section">
+                        <div className="dlr-drawer-section-head"><h3>Items</h3></div>
+                        <div className="dlr-table-wrap dlr-table-wrap--boxed">
+                            <table className="dlr-table dlr-table--compact">
+                                <thead><tr><th scope="col">Product</th><th scope="col">Quantity</th><th scope="col">Unit price</th><th scope="col">Total</th></tr></thead>
+                                <tbody>
+                                    {(panel.order.items || []).map((item: any) => (
+                                        <tr key={item.id}>
+                                            <td>{item.product?.name || 'Product'}</td>
+                                            <td>{item.quantity} sheets</td>
+                                            <td>{formatPrice(Number(item.unitPrice || 0))}</td>
+                                            <td>{formatPrice(Number(item.totalPrice || 0))}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                    <section className="dlr-drawer-section">
+                        <div className="dlr-drawer-section-head"><h3>Summary</h3></div>
+                        <dl className="dlr-totals">
+                            <div><dt>Subtotal</dt><dd>{formatPrice(Number(panel.order.subtotal || 0))}</dd></div>
+                            <div><dt>Freight</dt><dd>{formatPrice(Number(panel.order.freightCharges || 0))}</dd></div>
+                            <div><dt>Tax</dt><dd>{formatPrice(Number(panel.order.totalTax || 0))}</dd></div>
+                            <div className="dlr-totals-grand"><dt>Total</dt><dd>{formatPrice(Number(panel.order.totalAmount || 0))}</dd></div>
+                        </dl>
+                    </section>
+                    {panel.order.shippingAddress && (
+                        <section className="dlr-drawer-section">
+                            <div className="dlr-drawer-section-head"><h3>Delivery address</h3></div>
+                            <p className="dlr-note">
+                                {panel.order.shippingAddress.street}<br />
+                                {[panel.order.shippingAddress.city, panel.order.shippingAddress.state].filter(Boolean).join(', ')}{panel.order.shippingAddress.zip ? ` ${panel.order.shippingAddress.zip}` : ''}
+                            </p>
+                        </section>
+                    )}
+                </Drawer>
+            )}
+
+            {panel?.kind === 'credit' && (
+                <Drawer
+                    id="dlr-credit"
+                    title="Request credit increase"
+                    onClose={() => setPanel(null)}
+                    onSubmit={handleRequestCredit}
+                    footer={<>
+                        <button type="button" className="dlr-btn dlr-btn--ghost" onClick={() => setPanel(null)}>Cancel</button>
+                        <button type="submit" className="dlr-btn dlr-btn--primary" disabled={isSubmittingCredit}>{isSubmittingCredit ? 'Sending…' : 'Send request'}</button>
+                    </>}
+                >
+                    <dl className="dlr-facts">
+                        <div><dt>Current limit</dt><dd>{formatPrice(creditLimit)}</dd></div>
+                        <div><dt>Tier</dt><dd>{tier.name} · {tier.discount}% discount</dd></div>
+                    </dl>
+                    <section className="dlr-drawer-section">
+                        <label className="dlr-field dlr-field--plain">
+                            <span>New credit limit (₹)</span>
+                            <input type="number" inputMode="numeric" min="1" placeholder="Total limit you need" value={creditAmount} onChange={e => setCreditAmount(e.target.value)} required />
+                        </label>
+                        {nextTier && <p className="dlr-hint">{nextTier.name} starts at {formatLakh(nextTier.min)}.</p>}
+                        <label className="dlr-field dlr-field--plain">
+                            <span>Reason (optional)</span>
+                            <textarea rows={3} placeholder="For example, expected monthly order volume" value={creditNotes} onChange={e => setCreditNotes(e.target.value)} />
+                        </label>
+                    </section>
+                    {creditRequests.length > 0 && (
+                        <section className="dlr-drawer-section">
+                            <div className="dlr-drawer-section-head"><h3>Previous requests</h3></div>
+                            <ul className="dlr-history">
+                                {creditRequests.slice(0, 5).map(req => (
+                                    <li key={req.id}>
+                                        <span><strong>{formatPrice(Number(req.amount || 0))}</strong><span>{formatDate(req.createdAt)}</span></span>
+                                        <Status value={req.status} />
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
+                </Drawer>
+            )}
+
+            {confirmQuote && (
+                <div className="dlr-overlay dlr-overlay--center" onMouseDown={event => { if (event.target === event.currentTarget && !isConverting) setConfirmQuote(null); }}>
+                    <section className="dlr-dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlr-confirm-title" aria-describedby="dlr-confirm-text">
+                        <h2 id="dlr-confirm-title">Convert to an order?</h2>
+                        <p id="dlr-confirm-text">Quote <strong>{quoteNumber(confirmQuote)}</strong> will become a firm order at the quoted prices.</p>
+                        <div className="dlr-dialog-actions">
+                            <button type="button" className="dlr-btn dlr-btn--ghost" onClick={() => setConfirmQuote(null)} disabled={isConverting}>Cancel</button>
+                            <button type="button" className="dlr-btn dlr-btn--primary" onClick={executeConversion} disabled={isConverting} autoFocus>{isConverting ? 'Converting…' : 'Convert to order'}</button>
+                        </div>
+                    </section>
+                </div>
+            )}
+
+            {toast && (
+                <div className={`dlr-toast dlr-toast--${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'}>
+                    {toast.type === 'success' ? <Check aria-hidden="true" /> : <AlertCircle aria-hidden="true" />}
+                    <span>{toast.message}</span>
+                    <button type="button" className="dlr-toast-close" onClick={() => setToast(null)} aria-label="Dismiss"><X aria-hidden="true" /></button>
                 </div>
             )}
         </div>

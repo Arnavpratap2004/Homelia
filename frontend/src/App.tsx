@@ -24,6 +24,7 @@ import NotFound from './pages/NotFound';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminLogin from './pages/admin/AdminLogin';
 import DealerDashboard from './pages/dealer/DealerDashboard';
+import DealerLogin from './pages/dealer/DealerLogin';
 import ScrollToTop from './components/ScrollToTop';
 
 const BrandPage = lazy(() => import('./pages/BrandPage'));
@@ -105,10 +106,11 @@ function App() {
                             />
 
                             {/* Dealer Routes - Standalone layout */}
+                            <Route path="/dealer/login" element={<DealerLogin />} />
                             <Route
                                 path="/dealer/*"
                                 element={
-                                    <ProtectedRoute allowedRoles={['DEALER']}>
+                                    <ProtectedRoute allowedRoles={['DEALER']} redirectTo="/dealer/login">
                                         <DealerDashboard />
                                     </ProtectedRoute>
                                 }

@@ -8,9 +8,8 @@ import './Login.css';
 const accounts = {
     RETAIL_CUSTOMER: { label: 'Personal', description: 'Save finishes and track your orders.', intro: 'Access your saved finishes and orders.', icon: User, testId: 'portal-retail' },
     B2B_CUSTOMER: { label: 'Business', description: 'Order laminates for your company or projects.', intro: 'Manage laminate orders for your company or projects.', icon: BriefcaseBusiness, testId: 'portal-b2b' },
-    DEALER: { label: 'Dealer', description: 'View dealer pricing and check inventory.', intro: 'View dealer pricing, inventory and orders.', icon: Store, testId: 'portal-dealer' },
 };
-const customerOptions = ['RETAIL_CUSTOMER', 'B2B_CUSTOMER', 'DEALER'] as const;
+const customerOptions = ['RETAIL_CUSTOMER', 'B2B_CUSTOMER'] as const;
 type AccountType = keyof typeof accounts;
 
 function destination(role: string, returnToCheckout: boolean) {
@@ -130,6 +129,16 @@ function LoginFlow({ returnToCheckout }: { returnToCheckout: boolean }) {
                                         </li>
                                     );
                                 })}
+                                <li>
+                                    <Link to="/dealer/login" className="login-choice" data-testid="portal-dealer" aria-labelledby="login-title-DEALER" aria-describedby="login-desc-DEALER">
+                                        <span className="login-choice-icon"><Store aria-hidden="true" /></span>
+                                        <span className="login-choice-copy">
+                                            <strong id="login-title-DEALER">Dealer account</strong>
+                                            <span id="login-desc-DEALER">View dealer pricing and check inventory.</span>
+                                        </span>
+                                        <ArrowRight className="login-choice-arrow" aria-hidden="true" />
+                                    </Link>
+                                </li>
                             </ul>
                             <div className="login-staff">
                                 <Shield aria-hidden="true" />
@@ -174,7 +183,6 @@ function LoginFlow({ returnToCheckout }: { returnToCheckout: boolean }) {
                                     <button type="button" className="login-text-link" disabled={submitting} onClick={() => changeMode(!creating)}><span>{creating ? 'Back to sign-in' : `Create a ${track} account`}</span></button>
                                 </div>
                             )}
-                            {account === 'DEALER' && <div className="login-switch"><span>New dealer?</span><Link to="/contact?topic=dealer" className="login-text-link"><span>Request a dealer account</span></Link></div>}
                         </>
                     )}
                 </div>
