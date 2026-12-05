@@ -75,12 +75,21 @@ test('staff sign-in uses the admin portal and does not accept a different role',
     });
     await page.route('**/api/auth/logout', route => route.fulfill({ json: { success: true } }));
     await page.goto('/login');
-    await page.getByRole('button', { name: 'Admin sign-in' }).click();
-    await expect(page.getByRole('heading', { name: 'Admin sign-in' })).toBeFocused();
-    await page.getByRole('main').getByLabel('Email address', { exact: true }).fill(business.email);
+    await page.getByRole('link', { name: 'Admin sign-in' }).click();
+    await expect(page).toHaveURL(/\/admin\/login$/);
+    await expect(page.getByRole('heading', { name: 'Admin sign-in' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Homelia' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Choose a different account' })).toHaveAttribute('href', '/login');
+    await page.getByLabel('Work email').fill(business.email);
     await page.getByLabel('Password', { exact: true }).fill('test-password');
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('doesn’t match the selected account type');
-    await expect(page).toHaveURL(/\/login$/);
+    await page.getByRole('button', { name: 'Sign in to admin' }).click();
+    await expect(page.getByRole('alert')).toContainText('isn’t a Homelia staff account');
+    await expect(page).toHaveURL(/\/admin\/login$/);
     expect(await page.evaluate(() => localStorage.getItem('token'))).toBeNull();
+});
+
+test('admin pages send signed-out visitors to the admin sign-in', async ({ page }) => {
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/admin\/login$/);
+    await expect(page.getByRole('heading', { name: 'Admin sign-in' })).toBeVisible();
 });

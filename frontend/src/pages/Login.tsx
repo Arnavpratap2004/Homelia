@@ -9,7 +9,6 @@ const accounts = {
     RETAIL_CUSTOMER: { label: 'Personal', description: 'Save finishes and track your orders.', intro: 'Access your saved finishes and orders.', icon: User, testId: 'portal-retail' },
     B2B_CUSTOMER: { label: 'Business', description: 'Order laminates for your company or projects.', intro: 'Manage laminate orders for your company or projects.', icon: BriefcaseBusiness, testId: 'portal-b2b' },
     DEALER: { label: 'Dealer', description: 'View dealer pricing and check inventory.', intro: 'View dealer pricing, inventory and orders.', icon: Store, testId: 'portal-dealer' },
-    ADMIN: { label: 'Admin', intro: 'Sign in with your Homelia staff account.' },
 };
 const customerOptions = ['RETAIL_CUSTOMER', 'B2B_CUSTOMER', 'DEALER'] as const;
 type AccountType = keyof typeof accounts;
@@ -135,7 +134,7 @@ function LoginFlow({ returnToCheckout }: { returnToCheckout: boolean }) {
                             <div className="login-staff">
                                 <Shield aria-hidden="true" />
                                 <span>Homelia staff?</span>
-                                <button type="button" className="login-text-link" data-testid="portal-admin" onClick={() => changeAccount('ADMIN')}><span>Admin sign-in</span><ArrowUpRight size={20} aria-hidden="true" /></button>
+                                <Link to="/admin/login" className="login-text-link" data-testid="portal-admin"><span>Admin sign-in</span><ArrowUpRight size={20} aria-hidden="true" /></Link>
                             </div>
                         </>
                     ) : (

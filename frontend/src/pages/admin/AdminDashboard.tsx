@@ -1,34 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-    LayoutDashboard,
-    Users,
-    Package,
-    ShoppingCart,
-    FileText,
-    BarChart3,
-    Bell,
-    Settings,
-    LogOut,
-    TrendingUp,
-    DollarSign,
-    CheckCircle,
-    Clock,
-    AlertCircle,
-    Eye,
-    Check,
-    X,
-    Loader2,
-    RefreshCw,
-    Menu,
-    Plus,
-    Trash2,
-    Download
+    AlertCircle, ArrowRight, ArrowUpRight, Ban, BarChart3, Bell, Check, CheckCheck, CheckCircle, ChevronDown, CircleCheck,
+    Download, EllipsisVertical, Eye, FileText, IndianRupee, LayoutDashboard, Loader2, Lock, LogOut, Menu, Package,
+    Plus, RefreshCw, Search, Settings, ShoppingCart, Trash2, UserCheck, UserPlus, Users, X,
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
 import { ordersApi, quotesApi, authApi, usersApi, adminApi, notificationsApi, creditApi } from '../../api';
 import { formatPrice } from '../../data/products';
+import { editorialImage } from '../../data/storefront';
 import ManualInvoiceModal from '../../components/admin/ManualInvoiceModal';
 import './AdminDashboard.css';
 
@@ -61,6 +42,7 @@ interface Notification {
     message: string;
     isRead: boolean;
     createdAt: string;
+    data?: Record<string, unknown> | null;
 }
 
 const AdminDashboard = () => {
@@ -356,7 +338,7 @@ const AdminDashboard = () => {
                     phone: u.phone,
                     role: u.role,
                     status: !u.isActive ? 'suspended' : !u.isVerified ? 'pending' : 'active',
-                    companyName: u.companyName || 'N/A',
+                    companyName: u.companyName || '',
                     createdAt: u.createdAt
                 }));
                 setUsersList(mappedUsers);
@@ -736,73 +718,6 @@ const AdminDashboard = () => {
         setTimeout(() => setActionMessage(null), 3000);
     };
 
-    // Handle approve pending approval (quote or dealer)
-    const handleApproveItem = async (itemId: string, type: string) => {
-        try {
-            let response;
-            if (type === 'quote') {
-                response = await quotesApi.approve(itemId);
-            } else {
-                response = await usersApi.verify(itemId);
-            }
-
-            if (response.success) {
-                setActionMessage(`${type === 'quote' ? 'Quote' : 'User'} approved successfully!`);
-                // Update local state by removing from approvals list
-                setApprovalsList(prev => prev.filter(item => item.id !== itemId));
-
-                // If quote, we might want to refresh quotes tab too
-                if (type === 'quote') {
-                    setQuotes(prev => prev.map(q => q.id === itemId ? { ...q, status: 'APPROVED' } : q));
-                } else {
-                    setUsersList(prev => prev.map(u => u.id === itemId ? { ...u, isVerified: true } : u));
-                }
-
-                // Refresh dashboard stats to reflect changes
-                fetchDashboardData();
-            } else {
-                setActionMessage(`Failed to approve: ${response.message || 'Unknown error'}`);
-            }
-        } catch (error) {
-            console.error('Error approving item:', error);
-            setActionMessage('Error approving item');
-        }
-        setTimeout(() => setActionMessage(null), 3000);
-    };
-
-    // Handle reject pending approval
-    const handleRejectItem = async (itemId: string, type: string) => {
-        try {
-            let response;
-            if (type === 'quote') {
-                response = await quotesApi.reject(itemId, 'Rejected by admin');
-            } else {
-                // For users, maybe we deactivate them or delete?
-                // For now, let's just deactivate (isActive = false)
-                response = await usersApi.updateStatus(itemId, false);
-            }
-
-            if (response.success) {
-                setActionMessage(`${type === 'quote' ? 'Quote' : 'User'} rejected.`);
-                setApprovalsList(prev => prev.filter(item => item.id !== itemId));
-
-                if (type === 'quote') {
-                    setQuotes(prev => prev.map(q => q.id === itemId ? { ...q, status: 'REJECTED' } : q));
-                }
-
-                // Refresh dashboard stats to reflect changes
-                fetchDashboardData();
-            } else {
-                setActionMessage(`Failed to reject: ${response.message || 'Unknown error'}`);
-            }
-        } catch (error) {
-            console.error('Error rejecting item:', error);
-            setActionMessage('Error rejecting item');
-        }
-        setTimeout(() => setActionMessage(null), 3000);
-    };
-
-
     // User management: Filter users based on search, role, and status
     useEffect(() => {
         let result = usersList;
@@ -931,54 +846,213 @@ const AdminDashboard = () => {
     };
 
 
-    // User management: Add new user behavior logic
+    // ---------- Redesign: view state, derived data and helpers ----------
+    const [orderSearch, setOrderSearch] = useState('');
+    const [orderStatusFilter, setOrderStatusFilter] = useState('');
+    const [quoteView, setQuoteView] = useState<'all' | 'pending'>('all');
+    const [creditView, setCreditView] = useState<'pending' | 'history'>('pending');
+    const [creditHistory, setCreditHistory] = useState<any[]>([]);
+    const [isLoadingCreditHistory, setIsLoadingCreditHistory] = useState(false);
+    // Actions menu is fixed-positioned from its button so a scrolling table never clips it
+    const [openUserMenu, setOpenUserMenu] = useState<{ id: string; right: number; top?: number; bottom?: number } | null>(null);
+    const [expandedNotifications, setExpandedNotifications] = useState<string[]>([]);
+    const [totalUsers, setTotalUsers] = useState<number | null>(null);
+    const [pendingCreditCount, setPendingCreditCount] = useState(0);
+    const [orderStatusCounts, setOrderStatusCounts] = useState<Record<string, number> | null>(null);
+
+    const fetchOverviewCounts = async () => {
+        try {
+            const [usersRes, creditRes] = await Promise.all([
+                usersApi.list({ limit: 1 }),
+                creditApi.getAllRequests('PENDING'),
+            ]);
+            const total = (usersRes as any).pagination?.total;
+            if (usersRes.success) setTotalUsers(typeof total === 'number' ? total : (usersRes.data as any[] | undefined)?.length ?? 0);
+            if (creditRes.success) setPendingCreditCount(((creditRes.data as any[]) || []).length);
+        } catch (error) {
+            console.error('Error fetching overview counts:', error);
+        }
+    };
+
+    const fetchCreditHistory = async () => {
+        setIsLoadingCreditHistory(true);
+        try {
+            const response = await creditApi.getAllRequests();
+            if (response.success && response.data) {
+                setCreditHistory((response.data as any[]).filter(r => r.status !== 'PENDING'));
+            }
+        } catch (error) {
+            console.error('Error fetching credit history:', error);
+        } finally {
+            setIsLoadingCreditHistory(false);
+        }
+    };
+
+    // Counts per order status, read from each filtered list's total so they stay right beyond one page
+    const fetchOrderStatusCounts = async () => {
+        try {
+            const results = await Promise.all(ORDER_STATUSES.map(status => ordersApi.list({ status, limit: 1 })));
+            const counts: Record<string, number> = {};
+            results.forEach((res, i) => {
+                const total = (res as any).pagination?.total;
+                counts[ORDER_STATUSES[i]] = typeof total === 'number' ? total : 0;
+            });
+            setOrderStatusCounts(counts);
+        } catch (error) {
+            console.error('Error fetching order status counts:', error);
+        }
+    };
+
+    useEffect(() => {
+        if (activeTab === 'overview') fetchOverviewCounts();
+        if (activeTab === 'reports') {
+            fetchOrderStatusCounts();
+            if (!dashboardStats) fetchDashboardData();
+        }
+    }, [activeTab]);
+
+    useEffect(() => {
+        if (activeTab === 'credit-requests' && creditView === 'history') fetchCreditHistory();
+    }, [activeTab, creditView]);
+
+    // Close the user actions menu on any outside click, scroll or resize
+    useEffect(() => {
+        if (!openUserMenu) return;
+        const close = () => setOpenUserMenu(null);
+        document.addEventListener('click', close);
+        window.addEventListener('scroll', close, true);
+        window.addEventListener('resize', close);
+        return () => {
+            document.removeEventListener('click', close);
+            window.removeEventListener('scroll', close, true);
+            window.removeEventListener('resize', close);
+        };
+    }, [openUserMenu]);
+
+    const toggleUserMenu = (id: string, button: HTMLElement) => {
+        if (openUserMenu?.id === id) return setOpenUserMenu(null);
+        const rect = button.getBoundingClientRect();
+        const right = window.innerWidth - rect.right;
+        const openUp = rect.bottom + 170 > window.innerHeight;
+        setOpenUserMenu(openUp ? { id, right, bottom: window.innerHeight - rect.top + 6 } : { id, right, top: rect.bottom + 6 });
+    };
+
+    // Escape closes whichever dialog or menu is open
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            setOpenUserMenu(null);
+            setSelectedOrder(null);
+            setSelectedQuote(null);
+            setSelectedUser(null);
+            setShowAddUserModal(false);
+            setCreditActionModal(prev => prev.show ? { show: false, type: 'approve', request: null } : prev);
+            setSidebarOpen(false);
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, []);
+
+    const goTo = (tab: string) => {
+        setActiveTab(tab);
+        setSidebarOpen(false);
+        window.scrollTo(0, 0);
+    };
+
+    const filteredOrders = useMemo(() => {
+        const q = orderSearch.trim().toLowerCase();
+        return orders.filter(o =>
+            (!orderStatusFilter || o.status === orderStatusFilter) &&
+            (!q || [o.orderNumber, o.user?.name, o.user?.companyName].some(v => v?.toLowerCase().includes(q)))
+        );
+    }, [orders, orderSearch, orderStatusFilter]);
+
+    const visibleQuotes = quoteView === 'pending' ? quotes.filter(q => PENDING_QUOTE_STATUSES.includes(q.status)) : quotes;
+
+    // Group notifications by day, then by the order, quote or user they refer to
+    const notificationDays = useMemo(() => {
+        const days: { key: string; label: string; groups: { key: string; items: Notification[] }[] }[] = [];
+        const sorted = [...notifications].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        for (const n of sorted) {
+            const date = new Date(n.createdAt);
+            const dayKey = date.toDateString();
+            let day = days.find(d => d.key === dayKey);
+            if (!day) {
+                day = { key: dayKey, label: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), groups: [] };
+                days.push(day);
+            }
+            const groupKey = `${dayKey}|${notificationGroupKey(n)}`;
+            const group = day.groups.find(g => g.key === groupKey);
+            if (group) group.items.push(n); else day.groups.push({ key: groupKey, items: [n] });
+        }
+        return days;
+    }, [notifications]);
+
+    const unreadCount = dashboardStats?.notifications?.unread ?? notifications.filter(n => !n.isRead).length;
+    const pendingAccountCount = approvalsList.filter(item => item.type !== 'quote').length;
+    const initial = (user?.name || 'Admin').trim().charAt(0).toUpperCase();
+    const closeCreditModal = () => setCreditActionModal({ show: false, type: 'approve', request: null });
+
+    const navItems = [
+        { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'orders', label: 'Orders', icon: ShoppingCart },
+        { id: 'quotes', label: 'Quotes', icon: FileText },
+        { id: 'credit-requests', label: 'Credit requests', icon: IndianRupee },
+        { id: 'users', label: 'Users', icon: Users },
+        { id: 'products', label: 'Products', icon: Package },
+    ];
+    const secondaryNavItems = [
+        { id: 'reports', label: 'Reports', icon: BarChart3 },
+        { id: 'notifications', label: 'Notifications', icon: Bell },
+        { id: 'settings', label: 'Settings', icon: Settings },
+    ];
+
+    const loadingRow = (colSpan: number, label: string) => (
+        <tr><td colSpan={colSpan} className="adm-table-message"><span className="adm-loading" role="status"><Loader2 className="animate-spin" aria-hidden="true" /> {label}</span></td></tr>
+    );
 
     return (
         <div className="admin-dashboard">
-            {/* Action Message Toast */}
             {actionMessage && (
-                <div className="action-toast">
-                    <CheckCircle size={18} />
-                    {actionMessage}
+                <div className="adm-toast" role="status">
+                    <CheckCircle aria-hidden="true" />
+                    <span>{actionMessage}</span>
                 </div>
             )}
 
-            {/* Order Detail Modal */}
+            {toast && (
+                <div className={`adm-toast ${toast.type === 'error' ? 'adm-toast--error' : ''}`} role="status">
+                    {toast.type === 'success' ? <CheckCircle aria-hidden="true" /> : <AlertCircle aria-hidden="true" />}
+                    <span>{toast.message}</span>
+                    <button type="button" className="adm-toast-close" onClick={() => setToast(null)} aria-label="Dismiss"><X aria-hidden="true" /></button>
+                </div>
+            )}
+
+            {/* Order detail */}
             {selectedOrder && (
                 <div className="modal-overlay" onClick={() => setSelectedOrder(null)}>
-                    <div className="modal-content" onClick={e => e.stopPropagation()}>
+                    <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="order-dialog-title" onClick={e => e.stopPropagation()}>
                         <div className="modal-header">
-                            <h2>Order Details</h2>
-                            <button className="close-btn" onClick={() => setSelectedOrder(null)}>×</button>
+                            <h2 id="order-dialog-title">Order details</h2>
+                            <button type="button" className="close-btn" onClick={() => setSelectedOrder(null)} aria-label="Close"><X aria-hidden="true" /></button>
                         </div>
                         <div className="modal-body">
-                            <div className="order-detail-header">
+                            <div className="adm-detail-head">
                                 <div>
                                     <h3>{selectedOrder.orderNumber}</h3>
-                                    <p>Placed on {new Date(selectedOrder.createdAt).toLocaleDateString()}</p>
+                                    <p>Placed on {formatDate(selectedOrder.createdAt)}</p>
                                 </div>
-                                <span className={`status-badge ${selectedOrder.status.toLowerCase()}`}>
-                                    {selectedOrder.status}
-                                </span>
+                                <span className={`adm-pill adm-pill--${selectedOrder.status.toLowerCase()}`}>{statusLabel(selectedOrder.status)}</span>
                             </div>
-
                             <div className="order-detail-section">
                                 <h4>Customer</h4>
-                                <p><strong>{selectedOrder.user?.companyName || selectedOrder.user?.name || 'Customer'}</strong></p>
+                                <p>{selectedOrder.user?.companyName || selectedOrder.user?.name || 'Customer'}</p>
                             </div>
-
                             {selectedOrder.items && selectedOrder.items.length > 0 && (
                                 <div className="order-detail-section">
                                     <h4>Products</h4>
                                     <table className="order-items-table">
-                                        <thead>
-                                            <tr>
-                                                <th>Product</th>
-                                                <th>Qty</th>
-                                                <th>Price</th>
-                                                <th>Total</th>
-                                            </tr>
-                                        </thead>
+                                        <thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead>
                                         <tbody>
                                             {selectedOrder.items.map((item, i) => (
                                                 <tr key={i}>
@@ -992,82 +1066,62 @@ const AdminDashboard = () => {
                                     </table>
                                 </div>
                             )}
-
                             {selectedOrder.shippingAddress && (
                                 <div className="order-detail-section">
-                                    <h4>Shipping Address</h4>
+                                    <h4>Shipping address</h4>
                                     <p>
-                                        {selectedOrder.shippingAddress.street}, {selectedOrder.shippingAddress.city}<br />
-                                        {selectedOrder.shippingAddress.state} - {selectedOrder.shippingAddress.pincode}
+                                        {[selectedOrder.shippingAddress.street, selectedOrder.shippingAddress.city].filter(Boolean).join(', ')}<br />
+                                        {[selectedOrder.shippingAddress.state, selectedOrder.shippingAddress.pincode].filter(Boolean).join(' - ')}
                                     </p>
                                 </div>
                             )}
-
                             <div className="order-detail-section">
-                                <h4>Order Total</h4>
-                                <p className="order-total-amount">{formatPrice(selectedOrder.totalAmount)}</p>
+                                <h4>Order total</h4>
+                                <p className="adm-detail-total">{formatPrice(selectedOrder.totalAmount)}</p>
                             </div>
-
                             <div className="order-detail-section">
-                                <h4>Update Status</h4>
-                                <select
-                                    className="filter-select"
-                                    style={{ width: '100%' }}
-                                    value={newOrderStatus || selectedOrder.status}
-                                    onChange={(e) => setNewOrderStatus(e.target.value)}
-                                >
-                                    <option value="PENDING">Pending</option>
-                                    <option value="CONFIRMED">Confirmed</option>
-                                    <option value="PROCESSING">Processing</option>
-                                    <option value="SHIPPED">Shipped</option>
-                                    <option value="DELIVERED">Delivered</option>
-                                    <option value="CANCELLED">Cancelled</option>
-                                </select>
+                                <label htmlFor="order-status-select"><h4>Update status</h4></label>
+                                <div className="adm-select">
+                                    <select id="order-status-select" value={newOrderStatus || selectedOrder.status} onChange={(e) => setNewOrderStatus(e.target.value)}>
+                                        {ORDER_STATUSES.map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}
+                                    </select>
+                                    <ChevronDown aria-hidden="true" />
+                                </div>
                             </div>
                         </div>
                         <div className="modal-footer">
-                            <button className="btn btn-outline" onClick={() => { setSelectedOrder(null); setNewOrderStatus(''); }}>Close</button>
-                            <button className="btn btn-primary" onClick={handleUpdateOrderStatus}>Update Status</button>
+                            <button type="button" className="adm-btn adm-btn--outline" onClick={() => { handleDownloadInvoice(selectedOrder); }}><Download aria-hidden="true" /> Download invoice</button>
+                            <button type="button" className="adm-btn adm-btn--primary" onClick={handleUpdateOrderStatus}>Update status</button>
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* Quote Detail Modal */}
+            {/* Quote detail */}
             {selectedQuote && (
                 <div className="modal-overlay" onClick={() => setSelectedQuote(null)}>
-                    <div className="modal-content" onClick={e => e.stopPropagation()}>
+                    <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="quote-dialog-title" onClick={e => e.stopPropagation()}>
                         <div className="modal-header">
-                            <h2>Quote Details</h2>
-                            <button className="close-btn" onClick={() => setSelectedQuote(null)}>×</button>
+                            <h2 id="quote-dialog-title">Quote details</h2>
+                            <button type="button" className="close-btn" onClick={() => setSelectedQuote(null)} aria-label="Close"><X aria-hidden="true" /></button>
                         </div>
                         <div className="modal-body">
-                            <div className="order-detail-header">
+                            <div className="adm-detail-head">
                                 <div>
                                     <h3>{selectedQuote.quoteNumber}</h3>
-                                    <p>Submitted on {new Date(selectedQuote.createdAt).toLocaleDateString()}</p>
+                                    <p>Submitted on {formatDate(selectedQuote.createdAt)}</p>
                                 </div>
-                                <span className={`status-badge ${selectedQuote.status.toLowerCase()}`}>
-                                    {selectedQuote.status}
-                                </span>
+                                <span className={`adm-pill adm-pill--${selectedQuote.status.toLowerCase()}`}>{statusLabel(selectedQuote.status)}</span>
                             </div>
-
                             <div className="order-detail-section">
-                                <h4>Requested By</h4>
-                                <p><strong>{selectedQuote.user?.companyName || selectedQuote.user?.name || 'Customer'}</strong></p>
+                                <h4>Requested by</h4>
+                                <p>{selectedQuote.user?.companyName || selectedQuote.user?.name || 'Customer'}</p>
                             </div>
-
                             {selectedQuote.items && selectedQuote.items.length > 0 && (
                                 <div className="order-detail-section">
-                                    <h4>Requested Products</h4>
+                                    <h4>Requested products</h4>
                                     <table className="order-items-table">
-                                        <thead>
-                                            <tr>
-                                                <th>Product</th>
-                                                <th>Qty</th>
-                                                <th>Quoted Price</th>
-                                            </tr>
-                                        </thead>
+                                        <thead><tr><th>Product</th><th>Qty</th><th>Quoted price</th></tr></thead>
                                         <tbody>
                                             {selectedQuote.items.map((item, i) => (
                                                 <tr key={i}>
@@ -1080,37 +1134,25 @@ const AdminDashboard = () => {
                                     </table>
                                 </div>
                             )}
-
                             {selectedQuote.notes && (
                                 <div className="order-detail-section">
                                     <h4>Notes</h4>
                                     <p>{selectedQuote.notes}</p>
                                 </div>
                             )}
-
-                            {selectedQuote.totalAmount && (
+                            {selectedQuote.totalAmount ? (
                                 <div className="order-detail-section">
-                                    <h4>Total Amount</h4>
-                                    <p className="order-total-amount">{formatPrice(selectedQuote.totalAmount)}</p>
+                                    <h4>Total amount</h4>
+                                    <p className="adm-detail-total">{formatPrice(selectedQuote.totalAmount)}</p>
                                 </div>
-                            )}
+                            ) : null}
                         </div>
                         <div className="modal-footer">
-                            <button className="btn btn-outline" onClick={() => setSelectedQuote(null)}>Close</button>
-                            {selectedQuote.status === 'PENDING' && (
+                            <button type="button" className="adm-btn adm-btn--outline" onClick={() => setSelectedQuote(null)}>Close</button>
+                            {canReviewQuote(selectedQuote.status) && (
                                 <>
-                                    <button
-                                        className="btn btn-danger"
-                                        onClick={() => { handleRejectQuote(selectedQuote.id); setSelectedQuote(null); }}
-                                    >
-                                        Reject
-                                    </button>
-                                    <button
-                                        className="btn btn-primary"
-                                        onClick={() => { handleApproveQuote(selectedQuote.id); setSelectedQuote(null); }}
-                                    >
-                                        Approve Quote
-                                    </button>
+                                    <button type="button" className="adm-btn adm-btn--danger" onClick={() => { handleRejectQuote(selectedQuote.id); setSelectedQuote(null); }}>Reject</button>
+                                    <button type="button" className="adm-btn adm-btn--primary" onClick={() => { handleApproveQuote(selectedQuote.id); setSelectedQuote(null); }}>Approve quote</button>
                                 </>
                             )}
                         </div>
@@ -1118,1210 +1160,714 @@ const AdminDashboard = () => {
                 </div>
             )}
 
-            {/* Mobile Menu Toggle */}
-            <button
-                className="admin-mobile-toggle"
-                onClick={() => setSidebarOpen(!sidebarOpen)}
-                aria-label="Toggle menu"
-            >
-                {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
-
-            {/* Sidebar Overlay */}
-            <div
-                className={`admin-sidebar-overlay ${sidebarOpen ? 'active' : ''}`}
-                onClick={() => setSidebarOpen(false)}
-            />
-
-            {/* Sidebar */}
-            <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''}`}>
-                <div className="admin-logo">
-                    <div className="logo-icon">H</div>
-                    <div className="logo-text">
-                        <span className="logo-name">Homelia</span>
-                        <span className="logo-badge">Admin</span>
+            {/* User detail */}
+            {selectedUser && (
+                <div className="modal-overlay" onClick={() => setSelectedUser(null)}>
+                    <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="user-dialog-title" onClick={e => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2 id="user-dialog-title">User details</h2>
+                            <button type="button" className="close-btn" onClick={() => setSelectedUser(null)} aria-label="Close"><X aria-hidden="true" /></button>
+                        </div>
+                        <div className="modal-body">
+                            <div className="adm-detail-head">
+                                <div>
+                                    <h3>{selectedUser.name}</h3>
+                                    <p>{selectedUser.email}</p>
+                                </div>
+                                <span className={`adm-pill adm-pill--${selectedUser.status}`}>{statusLabel(selectedUser.status)}</span>
+                            </div>
+                            <dl className="adm-detail-list">
+                                <div><dt>Phone</dt><dd>{selectedUser.phone || '—'}</dd></div>
+                                <div><dt>Company</dt><dd>{selectedUser.companyName || '—'}</dd></div>
+                                <div><dt>Role</dt><dd>{roleLabel(selectedUser.role)}</dd></div>
+                                <div><dt>Joined</dt><dd>{formatDate(selectedUser.createdAt)}</dd></div>
+                            </dl>
+                        </div>
+                        <div className="modal-footer">
+                            <button type="button" className="adm-btn adm-btn--outline" onClick={() => setSelectedUser(null)}>Close</button>
+                            {selectedUser.status === 'pending' && (
+                                <button type="button" className="adm-btn adm-btn--primary" onClick={() => { handleApproveUser(selectedUser.id); setSelectedUser(null); }}>Approve user</button>
+                            )}
+                        </div>
                     </div>
                 </div>
+            )}
 
-                <nav className="admin-nav">
-                    <button
-                        className={`nav-item ${activeTab === 'overview' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('overview')}
-                    >
-                        <LayoutDashboard size={20} />
-                        Dashboard
-                    </button>
-                    <button
-                        className={`nav-item ${activeTab === 'orders' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('orders')}
-                    >
-                        <ShoppingCart size={20} />
-                        Orders
-                        {dashboardStats && <span className="nav-badge">{dashboardStats.orders.pending}</span>}
-                    </button>
-
-                    <button
-                        className={`nav-item ${activeTab === 'quotes' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('quotes')}
-                    >
-                        <FileText size={20} />
-                        Quotes
-                        {dashboardStats && <span className="nav-badge">{dashboardStats.quotes.pending}</span>}
-                    </button>
-
-                    <button
-                        className={`nav-item ${activeTab === 'credit-requests' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('credit-requests')}
-                    >
-                        <DollarSign size={20} />
-                        Credit Requests
-                    </button>
-
-                    <button
-                        className={`nav-item ${activeTab === 'users' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('users')}
-                    >
-                        <Users size={20} />
-                        Users
-                    </button>
-                    <button
-                        className={`nav-item ${activeTab === 'products' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('products')}
-                    >
-                        <Package size={20} />
-                        Products
-                    </button>
-                    <button
-                        className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('reports')}
-                    >
-                        <BarChart3 size={20} />
-                        Reports
-                    </button>
-                    <button
-                        className={`nav-item ${activeTab === 'notifications' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('notifications')}
-                    >
-                        <Bell size={20} />
-                        Notifications
-                        {dashboardStats?.notifications?.unread > 0 && (
-                            <span className="nav-badge">{dashboardStats.notifications.unread}</span>
-                        )}
-                    </button>
-                    <button
-                        className={`nav-item ${activeTab === 'settings' ? 'active' : ''}`}
-                        onClick={() => setActiveTab('settings')}
-                    >
-                        <Settings size={20} />
-                        Settings
-                    </button>
-
-                    <div className="nav-divider"></div>
-
-                    <button
-                        className="nav-item logout"
-                        onClick={handleLogout}
-                    >
-                        <LogOut size={20} />
-                        Sign Out
-                    </button>
-                </nav>
-
-                <div className="admin-user">
-                    <div className="admin-avatar">
-                        {user?.name?.charAt(0) || 'A'}
-                    </div>
-                    <div className="admin-user-info">
-                        <span className="admin-user-name">{user?.name || 'Admin'}</span>
-                        <span className="admin-user-role">Administrator</span>
-                    </div>
-                </div>
-            </aside>
-
-            {/* Main Content */}
-            <main className="admin-main">
-                {/* Overview Tab */}
-                {activeTab === 'overview' && (
-                    <div className="admin-content">
-                        <div className="admin-header">
-                            <h1>Dashboard Overview</h1>
-                            <p>Welcome back, {user?.name || 'Admin'}!</p>
+            {/* Add user */}
+            {showAddUserModal && (
+                <div className="modal-overlay" onClick={() => setShowAddUserModal(false)}>
+                    <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="add-user-title" onClick={e => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2 id="add-user-title">Add user</h2>
+                            <button type="button" className="close-btn" onClick={() => setShowAddUserModal(false)} aria-label="Close"><X aria-hidden="true" /></button>
                         </div>
-
-                        {/* KPI Cards */}
-                        <div className="kpi-grid">
-                            <div className="kpi-card">
-                                <div className="kpi-icon revenue">
-                                    <DollarSign size={24} />
-                                </div>
-                                <div className="kpi-content">
-                                    <span className="kpi-value">{formatPrice(dashboardStats?.revenue?.total || 0)}</span>
-                                    <span className="kpi-label">Total Revenue</span>
-                                </div>
-                                <div className="kpi-trend up">
-                                    <TrendingUp size={16} />
-                                    +12.5%
-                                </div>
-
-                            </div>
-                            <div className="kpi-card">
-                                <div className="kpi-icon orders">
-                                    <ShoppingCart size={24} />
-                                </div>
-                                <div className="kpi-content">
-                                    <span className="kpi-value">{dashboardStats?.orders?.today || 0}</span>
-                                    <span className="kpi-label">Today's Orders</span>
-                                </div>
-
-                            </div>
-                            <div className="kpi-card">
-                                <div className="kpi-icon pending">
-                                    <Clock size={24} />
-                                </div>
-                                <div className="kpi-content">
-                                    <span className="kpi-value">{dashboardStats?.orders?.pending || 0}</span>
-                                    <span className="kpi-label">Pending Orders</span>
-                                </div>
-
-                            </div>
-                            <div className="kpi-card">
-                                <div className="kpi-icon users">
-                                    <Users size={24} />
-                                </div>
-                                <div className="kpi-content">
-                                    <span className="kpi-value">{dashboardStats?.inventory?.lowStock || 0}</span>
-                                    <span className="kpi-label">Total Users</span>
-                                </div>
-
-                            </div>
-                        </div>
-
-                        {/* Recent Activity */}
-                        <div className="admin-grid">
-                            <div className="admin-card">
-                                <div className="card-header">
-                                    <h3>Recent Orders</h3>
-                                    <button className="btn btn-ghost btn-sm" onClick={() => setActiveTab('orders')}>View All</button>
-                                </div>
-                                <div className="orders-table">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>Order ID</th>
-                                                <th>Customer</th>
-                                                <th>Amount</th>
-                                                <th>Status</th>
-                                                <th>Action</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {isLoadingDashboard ? (
-                                                <tr>
-                                                    <td colSpan={5} className="placeholder-content" style={{ textAlign: 'center', padding: '2rem' }}>
-                                                        <Loader2 className="animate-spin" />
-                                                    </td>
-                                                </tr>
-                                            ) : dashboardRecentOrders.length === 0 ? (
-                                                <tr>
-                                                    <td colSpan={5} className="placeholder-content" style={{ textAlign: 'center', padding: '2rem' }}>
-                                                        No recent orders found
-                                                    </td>
-                                                </tr>
-                                            ) : (
-                                                dashboardRecentOrders.map(order => (
-                                                    <tr key={order.id}>
-                                                        <td data-label="Order ID"><strong>{order.id}</strong></td>
-                                                        <td data-label="Customer">{order.customer}</td>
-                                                        <td data-label="Amount">{formatPrice(order.amount)}</td>
-                                                        <td data-label="Status">
-                                                            <span className={`status-badge ${order.status.toLowerCase()}`}>
-                                                                {order.status}
-                                                            </span>
-                                                        </td>
-                                                        <td data-label="Action">
-                                                            <button
-                                                                className="btn btn-ghost btn-sm"
-                                                                onClick={() => handleViewOrder(order.originalData)}
-                                                                title="View Details"
-                                                            >
-                                                                <Eye size={16} />
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                ))
-                                            )}
-                                        </tbody>
-
-                                    </table>
-                                </div>
-                            </div>
-
-                            <div className="admin-card">
-                                <div className="card-header">
-                                    <h3>Pending Approvals</h3>
-                                    <span className="badge-count">{approvalsList.length}</span>
-                                </div>
-                                <div className="approvals-list">
-                                    {isLoadingApprovals ? (
-                                        <div className="placeholder-content" style={{ padding: '1rem', minHeight: 'auto' }}>
-                                            <Loader2 size={24} className="animate-spin" />
-                                        </div>
-                                    ) : approvalsList.length === 0 ? (
-                                        <div className="placeholder-content" style={{ padding: '1rem', minHeight: 'auto' }}>
-                                            <p>No pending approvals</p>
-                                        </div>
-                                    ) : (
-                                        approvalsList.map(item => (
-                                            <div key={item.id} className="approval-item">
-                                                <div className="approval-icon">
-                                                    {item.type === 'quote' ? <FileText size={20} /> : <Users size={20} />}
-                                                </div>
-                                                <div className="approval-info">
-                                                    <span className="approval-id">{item.number || item.id}</span>
-                                                    <span className="approval-customer">{item.customer}</span>
-                                                    {item.amount > 0 && <span className="approval-amount">{formatPrice(item.amount)}</span>}
-                                                </div>
-                                                <div className="approval-actions">
-                                                    <button
-                                                        className="approve-btn"
-                                                        onClick={() => handleApproveItem(item.id, item.type)}
-                                                        title="Approve"
-                                                    >
-                                                        <Check size={16} />
-                                                    </button>
-                                                    <button
-                                                        className="reject-btn"
-                                                        onClick={() => handleRejectItem(item.id, item.type)}
-                                                        title="Reject"
-                                                    >
-                                                        <X size={16} />
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        ))
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Users Tab */}
-                {activeTab === 'users' && (
-                    <div className="admin-content">
-                        <div className="admin-header">
-                            <h1>User Management</h1>
-                            <button className="btn btn-primary" onClick={() => setShowAddUserModal(true)}>
-                                Add User
-                            </button>
-                        </div>
-
-                        <div className="admin-card full-width">
-                            <div className="filters-bar">
-                                <input
-                                    type="text"
-                                    placeholder="Search users..."
-                                    className="search-input"
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                />
-                                <select
-                                    className="filter-select"
-                                    value={roleFilter}
-                                    onChange={(e) => setRoleFilter(e.target.value)}
-                                >
-                                    <option value="">All Roles</option>
-                                    <option value="DEALER">Dealers</option>
-                                    <option value="B2B_CUSTOMER">B2B Customers</option>
-                                </select>
-                                <select
-                                    className="filter-select"
-                                    value={statusFilter}
-                                    onChange={(e) => setStatusFilter(e.target.value)}
-                                >
-                                    <option value="">All Status</option>
-                                    <option value="active">Active</option>
-                                    <option value="pending">Pending</option>
-                                </select>
-                            </div>
-                            <table className="users-table">
-                                <thead>
-                                    <tr>
-                                        <th>Name</th>
-                                        <th>Email</th>
-                                        <th>Company</th>
-                                        <th>Role</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {filteredUsers.map(u => (
-                                        <tr key={u.id}>
-                                            <td><strong>{u.name}</strong></td>
-                                            <td>{u.email}</td>
-                                            <td>{u.companyName}</td>
-                                            <td>
-                                                <span className={`role-badge ${u.role.toLowerCase()}`}>
-                                                    {u.role.replace('_', ' ')}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <span className={`status-badge ${u.status}`}>
-                                                    {u.status === 'active' ? <CheckCircle size={14} /> : <AlertCircle size={14} />}
-                                                    {u.status}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <button
-                                                    className="btn btn-ghost btn-sm"
-                                                    title="View User"
-                                                    onClick={() => handleViewUser(u)}
-                                                >
-                                                    <Eye size={16} />
-                                                </button>
-                                                <button
-                                                    className="btn btn-ghost btn-sm text-red"
-                                                    title="Delete User"
-                                                    onClick={() => handleDeleteUser(u.id)}
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
-
-                                                {u.status === 'pending' && (
-                                                    <>
-                                                        <button
-                                                            className="btn btn-success btn-sm"
-                                                            title="Approve"
-                                                            onClick={() => handleApproveUser(u.id)}
-                                                        >
-                                                            <Check size={16} />
-                                                        </button>
-                                                        <button
-                                                            className="btn btn-danger btn-sm"
-                                                            title="Reject"
-                                                            onClick={() => handleRejectUser(u.id)}
-                                                        >
-                                                            <X size={16} />
-                                                        </button>
-                                                    </>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                )}
-
-                {/* User Detail Modal */}
-                {selectedUser && (
-                    <div className="modal-overlay" onClick={() => setSelectedUser(null)}>
-                        <div className="modal-content" onClick={e => e.stopPropagation()}>
-                            <div className="modal-header">
-                                <h2>User Details</h2>
-                                <button className="close-btn" onClick={() => setSelectedUser(null)}>×</button>
-                            </div>
-                            <div className="modal-body">
-                                <div className="order-detail-header">
-                                    <div>
-                                        <h3>{selectedUser.name}</h3>
-                                        <p>{selectedUser.email}</p>
-                                    </div>
-                                    <span className={`status-badge ${selectedUser.status}`}>
-                                        {selectedUser.status}
-                                    </span>
-                                </div>
-
-                                <div className="order-detail-section">
-                                    <h4>Contact Information</h4>
-                                    <p><strong>Phone:</strong> {selectedUser.phone}</p>
-                                    <p><strong>Email:</strong> {selectedUser.email}</p>
-                                </div>
-
-                                <div className="order-detail-section">
-                                    <h4>Company Details</h4>
-                                    <p><strong>Company:</strong> {selectedUser.companyName}</p>
-                                    <p><strong>Role:</strong> {selectedUser.role.replace('_', ' ')}</p>
-                                </div>
-
-                                <div className="order-detail-section">
-                                    <h4>Account Information</h4>
-                                    <p><strong>Joined:</strong> {new Date(selectedUser.createdAt).toLocaleDateString()}</p>
-                                    <p><strong>Status:</strong> {selectedUser.status}</p>
-                                </div>
-                            </div>
-                            <div className="modal-footer">
-                                <button className="btn btn-outline" onClick={() => setSelectedUser(null)}>Close</button>
-                                {selectedUser.status === 'pending' && (
-                                    <button
-                                        className="btn btn-primary"
-                                        onClick={() => {
-                                            handleApproveUser(selectedUser.id);
-                                            setSelectedUser(null);
-                                        }}
-                                    >
-                                        Approve User
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Add User Modal */}
-                {showAddUserModal && (
-                    <div className="modal-overlay" onClick={() => setShowAddUserModal(false)}>
-                        <div className="modal-content" onClick={e => e.stopPropagation()}>
-                            <div className="modal-header">
-                                <h2>Add New User</h2>
-                                <button className="close-btn" onClick={() => setShowAddUserModal(false)}>×</button>
-                            </div>
-                            <div className="modal-body">
-                                <div className="form-group">
-                                    <label>Full Name *</label>
-                                    <input
-                                        type="text"
-                                        className="search-input"
-                                        value={newUser.name}
-                                        onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
-                                        placeholder="Enter full name"
-                                    />
-                                </div>
-                                <div className="form-group">
-                                    <label>Email *</label>
-                                    <input
-                                        type="email"
-                                        className="search-input"
-                                        value={newUser.email}
-                                        onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
-                                        placeholder="Enter email"
-                                    />
-                                </div>
-                                <div className="form-group">
-                                    <label>Phone</label>
-                                    <input
-                                        type="tel"
-                                        className="search-input"
-                                        value={newUser.phone}
-                                        onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })}
-                                        placeholder="+91 98765 43210"
-                                    />
-                                </div>
-                                <div className="form-group">
-                                    <label>Password *</label>
-                                    <input
-                                        type="password"
-                                        className="search-input"
-                                        value={newUser.password}
-                                        onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                                        placeholder="Enter password"
-                                    />
-                                </div>
-                                <div className="form-group">
-                                    <label>Role</label>
-                                    <select
-                                        className="filter-select"
-                                        style={{ width: '100%' }}
-                                        value={newUser.role}
-                                        onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
-                                    >
-                                        <option value="B2B_CUSTOMER">B2B Customer</option>
+                        <div className="modal-body adm-form-grid">
+                            <label className="adm-field">Full name *<input type="text" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} placeholder="Enter full name" /></label>
+                            <label className="adm-field">Email *<input type="email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} placeholder="Enter email" /></label>
+                            <label className="adm-field">Phone<input type="tel" value={newUser.phone} onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })} placeholder="+91 98765 43210" /></label>
+                            <label className="adm-field">Password *<input type="password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} placeholder="Enter password" autoComplete="new-password" /></label>
+                            <label className="adm-field">Role
+                                <span className="adm-select">
+                                    <select value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}>
+                                        <option value="B2B_CUSTOMER">B2B customer</option>
                                         <option value="DEALER">Dealer</option>
                                         <option value="ADMIN">Admin</option>
                                     </select>
-                                </div>
-                                <div className="form-group">
-                                    <label>Company Name</label>
-                                    <input
-                                        type="text"
-                                        className="search-input"
-                                        value={newUser.companyName}
-                                        onChange={(e) => setNewUser({ ...newUser, companyName: e.target.value })}
-                                        placeholder="Enter company name"
-                                    />
-                                </div>
-                            </div>
-                            <div className="modal-footer">
-                                <button className="btn btn-outline" onClick={() => setShowAddUserModal(false)}>Cancel</button>
-                                <button className="btn btn-primary" onClick={handleAddUser}>Add User</button>
-                            </div>
+                                    <ChevronDown aria-hidden="true" />
+                                </span>
+                            </label>
+                            <label className="adm-field">Company name<input type="text" value={newUser.companyName} onChange={(e) => setNewUser({ ...newUser, companyName: e.target.value })} placeholder="Enter company name" /></label>
+                        </div>
+                        <div className="modal-footer">
+                            <button type="button" className="adm-btn adm-btn--outline" onClick={() => setShowAddUserModal(false)}>Cancel</button>
+                            <button type="button" className="adm-btn adm-btn--primary" onClick={handleAddUser}>Add user</button>
                         </div>
                     </div>
-                )}
+                </div>
+            )}
 
-                {/* Orders Tab */}
-                {activeTab === 'orders' && (
-                    <div className="admin-content">
-                        <div className="admin-header">
-                            <h1>Order Management</h1>
-                            <div className="orders-actions">
-                                <button
-                                    className="btn btn-primary"
-                                    onClick={() => setShowInvoiceModal(true)}
-                                >
-                                    <Plus size={16} /> Create Invoice
+            {/* Credit approve / reject */}
+            {creditActionModal.show && (
+                <div className="modal-overlay" onClick={closeCreditModal}>
+                    <div className="modal-content adm-modal-sm" role="dialog" aria-modal="true" aria-labelledby="credit-dialog-title" onClick={e => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2 id="credit-dialog-title">{creditActionModal.type === 'approve' ? 'Approve credit request' : 'Reject credit request'}</h2>
+                            <button type="button" className="close-btn" onClick={closeCreditModal} aria-label="Close"><X aria-hidden="true" /></button>
+                        </div>
+                        <div className="modal-body">
+                            {creditActionModal.request && (
+                                <dl className="adm-detail-list">
+                                    <div><dt>Dealer</dt><dd>{creditActionModal.request.user?.companyName || creditActionModal.request.user?.name}</dd></div>
+                                    <div><dt>Requested limit</dt><dd>{formatPrice(creditActionModal.request.amount || 0)}</dd></div>
+                                    <div><dt>Current limit</dt><dd>{formatPrice(creditActionModal.request.currentLimit || 0)}</dd></div>
+                                </dl>
+                            )}
+                            {creditActionModal.type === 'approve' ? (
+                                <p className="adm-modal-note">Approve this credit limit increase?</p>
+                            ) : (
+                                <label className="adm-field">Rejection reason
+                                    <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} placeholder="Explain why the request was rejected" rows={3} />
+                                </label>
+                            )}
+                        </div>
+                        <div className="modal-footer">
+                            <button type="button" className="adm-btn adm-btn--outline" onClick={closeCreditModal}>Cancel</button>
+                            <button type="button" className={`adm-btn ${creditActionModal.type === 'approve' ? 'adm-btn--primary' : 'adm-btn--danger'}`} onClick={confirmCreditAction}>
+                                {creditActionModal.type === 'approve' ? 'Approve' : 'Reject'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {showInvoiceModal && (
+                <ManualInvoiceModal
+                    onClose={() => setShowInvoiceModal(false)}
+                    onSuccess={() => {
+                        fetchOrders();
+                        setShowInvoiceModal(false);
+                    }}
+                />
+            )}
+
+            <div className={`adm-scrim ${sidebarOpen ? 'is-open' : ''}`} onClick={() => setSidebarOpen(false)} aria-hidden="true" />
+
+            {/* Sidebar */}
+            <aside className={`admin-sidebar ${sidebarOpen ? 'is-open' : ''}`} aria-label="Admin">
+                <div className="adm-brand">
+                    <img src={editorialImage('homelia-wordmark-light')} width="480" height="210" alt="Homelia" />
+                    <span>Admin</span>
+                </div>
+                <nav className="adm-nav" aria-label="Admin sections">
+                    <ul>
+                        {navItems.map(({ id, label, icon: Icon }) => (
+                            <li key={id}>
+                                <button type="button" className={`adm-nav-item ${activeTab === id ? 'is-active' : ''}`} aria-current={activeTab === id ? 'page' : undefined} onClick={() => goTo(id)}>
+                                    <Icon aria-hidden="true" /> {label}
                                 </button>
-                                <button className="btn btn-outline" onClick={fetchOrders}>
-                                    <RefreshCw size={16} /> Refresh
+                            </li>
+                        ))}
+                    </ul>
+                    <ul>
+                        {secondaryNavItems.map(({ id, label, icon: Icon }) => (
+                            <li key={id}>
+                                <button type="button" className={`adm-nav-item ${activeTab === id ? 'is-active' : ''}`} aria-current={activeTab === id ? 'page' : undefined} onClick={() => goTo(id)}>
+                                    <Icon aria-hidden="true" /> {label}
                                 </button>
-                            </div>
-                        </div>
-                        <div className="admin-card full-width">
-                            {isLoadingOrders ? (
-                                <div className="placeholder-content">
-                                    <Loader2 size={48} className="animate-spin" />
-                                    <p>Loading orders...</p>
-                                </div>
-                            ) : orders.length === 0 ? (
-                                <div className="placeholder-content">
-                                    <ShoppingCart size={48} />
-                                    <h3>No Orders Yet</h3>
-                                    <p>Orders will appear here when customers place them.</p>
-                                </div>
-                            ) : (
-                                <table className="data-table orders-management-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Order #</th>
-                                            <th>Customer</th>
-                                            <th>Amount</th>
-                                            <th>Status</th>
-                                            <th>Date</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {orders.map(order => (
-                                            <tr key={order.id}>
-                                                <td><strong>{order.orderNumber}</strong></td>
-                                                <td>{order.user?.companyName || order.user?.name || 'Customer'}</td>
-                                                <td>{formatPrice(order.totalAmount)}</td>
-                                                <td>
-                                                    <span className={`status-badge ${order.status.toLowerCase()}`}>
-                                                        {order.status}
-                                                    </span>
-                                                </td>
-                                                <td>{new Date(order.createdAt).toLocaleDateString()}</td>
-                                                <td>
-                                                    <div style={{ display: 'flex', gap: '0.25rem' }}>
-                                                        <button
-                                                            className="btn btn-ghost btn-sm"
-                                                            onClick={() => handleViewOrder(order)}
-                                                            title="View Details"
-                                                        >
-                                                            <Eye size={16} />
-                                                        </button>
-                                                        <button
-                                                            className="btn btn-ghost btn-sm"
-                                                            onClick={() => handleDownloadInvoice(order)}
-                                                            title="Download Invoice"
-                                                        >
-                                                            <Download size={16} />
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            )}
-                        </div>
+                            </li>
+                        ))}
+                    </ul>
+                </nav>
+                <div className="adm-sidebar-foot">
+                    <div className="adm-user">
+                        <span className="adm-avatar" aria-hidden="true">{initial}</span>
+                        <span className="adm-user-copy">
+                            <strong>{user?.name || 'Admin'}</strong>
+                            <span>Administrator</span>
+                        </span>
                     </div>
-                )}
+                    <button type="button" className="adm-nav-item" onClick={handleLogout}><LogOut aria-hidden="true" /> Sign out</button>
+                </div>
+            </aside>
 
-                {/* Credit Requests Tab */}
-                {activeTab === 'credit-requests' && (
-                    <div className="admin-content">
-                        <div className="admin-header">
-                            <h1>Credit Requests</h1>
-                            <button className="btn btn-outline" onClick={fetchCreditRequests}>
-                                <RefreshCw size={16} /> Refresh
-                            </button>
-                        </div>
-                        <div className="admin-card full-width">
-                            {isLoadingCreditRequests ? (
-                                <div className="placeholder-content">
-                                    <Loader2 size={48} className="animate-spin" />
-                                    <p>Loading requests...</p>
-                                </div>
-                            ) : creditRequests.length === 0 ? (
-                                <div className="placeholder-content">
-                                    <CheckCircle size={48} />
-                                    <h3>No Pending Requests</h3>
-                                    <p>There are no pending credit limit increase requests.</p>
-                                </div>
-                            ) : (
-                                <table className="data-table credit-requests-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Dealer</th>
-                                            <th>Current Limit</th>
-                                            <th>Requested Limit</th>
-                                            <th>Increase</th>
-                                            <th>Notes</th>
-                                            <th>Status</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {creditRequests.map(req => (
-                                            <tr key={req.id}>
-                                                <td>{new Date(req.createdAt).toLocaleDateString()}</td>
-                                                <td>
-                                                    <div>{req.user?.companyName}</div>
-                                                    <div style={{ fontSize: '0.75rem', color: '#666' }}>{req.user?.name}</div>
-                                                </td>
-                                                <td>{formatPrice(req.currentLimit)}</td>
-                                                <td style={{ fontWeight: 'bold' }}>{formatPrice(req.amount)}</td>
-                                                <td style={{ color: 'green' }}>+{formatPrice(req.requestedIncrease)}</td>
-                                                <td style={{ maxWidth: '200px' }} title={req.notes}>{req.notes || '-'}</td>
-                                                <td>
-                                                    <span className={`status-badge ${req.status.toLowerCase()}`}>
-                                                        {req.status}
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    {req.status === 'PENDING' && (
-                                                        <div style={{ display: 'flex', gap: '0.5rem' }}>
-                                                            <button
-                                                                className="action-btn approve"
-                                                                onClick={() => handleApproveCredit(req)}
-                                                                title="Approve"
-                                                            >
-                                                                <CheckCircle size={18} />
-                                                            </button>
-                                                            <button
-                                                                className="action-btn reject"
-                                                                onClick={() => handleRejectCredit(req)}
-                                                                title="Reject"
-                                                            >
-                                                                <X size={18} />
-                                                            </button>
-                                                        </div>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            )}
-                        </div>
+            <div className="admin-main">
+                <header className="adm-topbar">
+                    <button type="button" className="adm-menu-btn" onClick={() => setSidebarOpen(true)} aria-label="Open menu" aria-expanded={sidebarOpen}><Menu aria-hidden="true" /></button>
+                    <nav className="adm-crumb" aria-label="Breadcrumb">
+                        <span>Workspace</span>
+                        <span aria-hidden="true">/</span>
+                        <span aria-current="page">{TAB_TITLES[activeTab]}</span>
+                    </nav>
+                    <div className="adm-topbar-actions">
+                        <button type="button" className="adm-bell" onClick={() => goTo('notifications')} aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
+                            <Bell aria-hidden="true" />
+                            {unreadCount > 0 && <span className="adm-bell-dot" aria-hidden="true" />}
+                        </button>
+                        <span className="adm-topbar-rule" aria-hidden="true" />
+                        <button type="button" className="adm-avatar adm-avatar--button" onClick={() => goTo('settings')} aria-label="Account settings">{initial}</button>
                     </div>
-                )}
+                </header>
 
-                {/* Quotes Tab */}
-                {activeTab === 'quotes' && (
-                    <div className="admin-content">
-                        <div className="admin-header">
-                            <h1>Quote Requests</h1>
-                            <button className="btn btn-outline" onClick={fetchQuotes}>
-                                <RefreshCw size={16} /> Refresh
-                            </button>
-                        </div>
-                        <div className="admin-card full-width">
-                            {isLoadingQuotes ? (
-                                <div className="placeholder-content">
-                                    <Loader2 size={48} className="animate-spin" />
-                                    <p>Loading quotes...</p>
-                                </div>
-                            ) : quotes.length === 0 ? (
-                                <div className="placeholder-content">
-                                    <FileText size={48} />
-                                    <h3>No Quote Requests</h3>
-                                    <p>Quote requests will appear here when customers submit them.</p>
-                                </div>
-                            ) : (
-                                <table className="data-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Quote #</th>
-                                            <th>Customer</th>
-                                            <th>Amount</th>
-                                            <th>Status</th>
-                                            <th>Date</th>
-                                            <th>Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {quotes.map(quote => (
-                                            <tr key={quote.id}>
-                                                <td><strong>{quote.quoteNumber}</strong></td>
-                                                <td>{quote.user?.companyName || quote.user?.name || 'Customer'}</td>
-                                                <td>{quote.totalAmount ? formatPrice(quote.totalAmount) : '-'}</td>
-                                                <td>
-                                                    <span className={`status-badge ${quote.status.toLowerCase()}`}>
-                                                        {quote.status}
-                                                    </span>
-                                                </td>
-                                                <td>{new Date(quote.createdAt).toLocaleDateString()}</td>
-                                                <td>
-                                                    <button
-                                                        className="btn btn-ghost btn-sm"
-                                                        onClick={() => setSelectedQuote(quote)}
-                                                        title="View Details"
-                                                    >
-                                                        <Eye size={16} />
-                                                    </button>
-                                                    {(quote.status === 'PENDING' || quote.status === 'REQUESTED') && (
-                                                        <>
-                                                            <button
-                                                                className="btn btn-success btn-sm"
-                                                                onClick={() => handleApproveQuote(quote.id)}
-                                                                title="Approve Quote"
-                                                            >
-                                                                <Check size={16} />
-                                                            </button>
-                                                            <button
-                                                                className="btn btn-danger btn-sm"
-                                                                onClick={() => handleRejectQuote(quote.id)}
-                                                                title="Reject Quote"
-                                                            >
-                                                                <X size={16} />
-                                                            </button>
-                                                        </>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            )}
-                        </div>
-                    </div>
-                )}
+                <main className="adm-content" id="admin-content">
+                    {/* Dashboard */}
+                    {activeTab === 'overview' && (
+                        <>
+                            <div className="adm-page-head">
+                                <h1>Dashboard</h1>
+                                <p className="adm-date">{formatDate(new Date().toISOString())}</p>
+                            </div>
 
-                {/* Products Tab */}
-                {activeTab === 'products' && (
-                    <div className="admin-content">
-                        <div className="admin-header">
-                            <div>
-                                <h1>Product Catalog</h1>
-                                <p>Manage your laminate collection</p>
-                            </div>
-                            <Link to="/catalog" className="btn btn-primary">
-                                <Package size={16} /> View Full Catalog
-                            </Link>
-                        </div>
-                        <div className="admin-card full-width">
-                            <div className="card-header">
-                                <h3>Catalog Overview</h3>
-                            </div>
-                            <div className="placeholder-content">
-                                <Package size={48} />
-                                <h3>Product Management</h3>
-                                <p>Your product catalog is managed through the main catalog page. View, filter, and manage all laminates from our curated collection.</p>
-                                <Link to="/catalog" className="btn btn-outline">Browse Catalog</Link>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                            <dl className="adm-stats">
+                                <div><dt>Total revenue</dt><dd>{formatPrice(dashboardStats?.revenue?.total || 0)}</dd></div>
+                                <div><dt>Today’s orders</dt><dd>{dashboardStats?.orders?.today ?? 0}</dd></div>
+                                <div><dt>Pending orders</dt><dd>{dashboardStats?.orders?.pending ?? 0}</dd></div>
+                                <div><dt>Total users</dt><dd>{totalUsers ?? '—'}</dd></div>
+                            </dl>
 
-                {/* Reports Tab */}
-                {activeTab === 'reports' && (
-                    <div className="admin-content">
-                        <div className="admin-header">
-                            <div>
-                                <h1>Analytics & Reports</h1>
-                                <p>Business insights and performance metrics</p>
-                            </div>
-                        </div>
-                        <div className="kpi-grid">
-                            <div className="kpi-card">
-                                <div className="kpi-icon revenue">
-                                    <TrendingUp size={24} />
-                                </div>
-                                <div className="kpi-content">
-                                    <span className="kpi-value">{formatPrice(dashboardStats?.revenue?.total || 0)}</span>
-                                    <span className="kpi-label">Total Revenue</span>
-                                </div>
-                            </div>
-                            <div className="kpi-card">
-                                <div className="kpi-icon orders">
-                                    <ShoppingCart size={24} />
-                                </div>
-                                <div className="kpi-content">
-                                    <span className="kpi-value">{dashboardStats?.orders?.total || 0}</span>
-                                    <span className="kpi-label">Total Orders</span>
-                                </div>
-                            </div>
-                            <div className="kpi-card">
-                                <div className="kpi-icon users">
-                                    <Users size={24} />
-                                </div>
-                                <div className="kpi-content">
-                                    <span className="kpi-value">{dashboardStats?.orders?.pending || 0}</span>
-                                    <span className="kpi-label">Pending Orders</span>
-                                </div>
-                            </div>
-                            <div className="kpi-card">
-                                <div className="kpi-icon pending">
-                                    <BarChart3 size={24} />
-                                </div>
-                                <div className="kpi-content">
-                                    <span className="kpi-value">{dashboardStats?.quotes?.pending || 0}</span>
-                                    <span className="kpi-label">Pending Quotes</span>
-                                </div>
-                            </div>
-                        </div>
+                            <div className="adm-overview-grid">
+                                <section className="adm-card" aria-labelledby="recent-orders-title">
+                                    <div className="adm-card-head">
+                                        <h2 id="recent-orders-title">Recent orders</h2>
+                                        <button type="button" className="adm-text-link" onClick={() => goTo('orders')}>View orders <ArrowRight aria-hidden="true" /></button>
+                                    </div>
+                                    <div className="adm-table-wrap">
+                                        <table className="adm-table">
+                                            <thead><tr><th>Order</th><th>Customer</th><th>Amount</th><th>Status</th></tr></thead>
+                                            <tbody>
+                                                {isLoadingDashboard ? loadingRow(4, 'Loading orders…') : dashboardRecentOrders.length === 0 ? (
+                                                    <tr><td colSpan={4} className="adm-table-message">No orders yet.</td></tr>
+                                                ) : dashboardRecentOrders.map(order => (
+                                                    <tr key={order.id}>
+                                                        <td><button type="button" className="adm-row-link" onClick={() => handleViewOrder(order.originalData)}>{order.id}</button></td>
+                                                        <td>{order.customer}</td>
+                                                        <td className="adm-num">{formatPrice(order.amount)}</td>
+                                                        <td><span className={`adm-pill adm-pill--${order.status.toLowerCase()}`}>{statusLabel(order.status)}</span></td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </section>
 
-                        <div className="admin-card full-width">
-                            <div className="card-header">
-                                <h3>Performance Summary</h3>
+                                <section className="adm-card" aria-labelledby="approvals-title">
+                                    <div className="adm-card-head">
+                                        <h2 id="approvals-title">Pending approvals</h2>
+                                    </div>
+                                    <ul className="adm-approvals">
+                                        <li><button type="button" onClick={() => { setQuoteView('pending'); goTo('quotes'); }}><span>Quote requests</span><strong>{dashboardStats?.quotes?.pending ?? 0}</strong><ArrowRight aria-hidden="true" /></button></li>
+                                        <li><button type="button" onClick={() => { setCreditView('pending'); goTo('credit-requests'); }}><span>Credit requests</span><strong>{pendingCreditCount}</strong><ArrowRight aria-hidden="true" /></button></li>
+                                        {pendingAccountCount > 0 && (
+                                            <li><button type="button" onClick={() => { setStatusFilter('pending'); goTo('users'); }}><span>Account approvals</span><strong>{pendingAccountCount}</strong><ArrowRight aria-hidden="true" /></button></li>
+                                        )}
+                                    </ul>
+                                    {isLoadingApprovals && <span className="adm-loading adm-loading--inline" role="status"><Loader2 className="animate-spin" aria-hidden="true" /> Updating…</span>}
+                                </section>
                             </div>
-                            <div className="placeholder-content">
-                                <BarChart3 size={48} />
-                                <h3>Detailed Reports Coming Soon</h3>
-                                <p>Advanced analytics and exportable reports will be available in a future update. Track sales, inventory, and customer trends.</p>
-                            </div>
-                        </div>
-                    </div>
-                )}
 
-                {/* Notifications Tab */}
-                {activeTab === 'notifications' && (
-                    <div className="admin-content">
-                        <div className="admin-header">
-                            <div>
-                                <h1>Notifications</h1>
-                                <p>Stay updated with system alerts</p>
+                            <section className="adm-card" aria-labelledby="quick-actions-title">
+                                <div className="adm-card-head"><h2 id="quick-actions-title">Quick actions</h2></div>
+                                <div className="adm-quick-actions">
+                                    <button type="button" className="adm-btn adm-btn--primary adm-btn--lg" onClick={() => setShowInvoiceModal(true)}><Plus aria-hidden="true" /> Create invoice</button>
+                                    <button type="button" className="adm-btn adm-btn--outline adm-btn--lg" onClick={() => { goTo('users'); setShowAddUserModal(true); }}><UserPlus aria-hidden="true" /> Add user</button>
+                                    <button type="button" className="adm-btn adm-btn--outline adm-btn--lg" onClick={() => goTo('reports')}><BarChart3 aria-hidden="true" /> View reports</button>
+                                </div>
+                            </section>
+                        </>
+                    )}
+
+                    {/* Orders */}
+                    {activeTab === 'orders' && (
+                        <>
+                            <div className="adm-page-head">
+                                <h1>Orders</h1>
+                                <div className="adm-page-actions">
+                                    <button type="button" className="adm-btn adm-btn--primary" onClick={() => setShowInvoiceModal(true)}><Plus aria-hidden="true" /> Create invoice</button>
+                                    <button type="button" className="adm-btn adm-btn--outline" onClick={fetchOrders}><RefreshCw aria-hidden="true" /> Refresh</button>
+                                </div>
                             </div>
-                            <button className="btn btn-outline" onClick={handleMarkAllNotificationsRead}>
-                                <CheckCircle size={16} /> Mark all as read
-                            </button>
-                        </div>
-                        <div className="admin-card full-width">
-                            {isLoadingNotifications ? (
-                                <div className="placeholder-content">
-                                    <Loader2 size={48} className="animate-spin" />
-                                    <p>Loading notifications...</p>
-                                </div>
-                            ) : notifications.length === 0 ? (
-                                <div className="placeholder-content">
-                                    <Bell size={48} />
-                                    <h3>No Notifications</h3>
-                                    <p>You're all caught up! New alerts will appear here.</p>
-                                </div>
-                            ) : (
-                                <div className="orders-table">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>Type</th>
-                                                <th>Message</th>
-                                                <th>Time</th>
-                                            </tr>
-                                        </thead>
+
+                            <div className="adm-filters">
+                                <label className="adm-search">
+                                    <Search aria-hidden="true" />
+                                    <input type="search" placeholder="Search order or customer" aria-label="Search order or customer" value={orderSearch} onChange={e => setOrderSearch(e.target.value)} />
+                                </label>
+                                <span className="adm-select">
+                                    <select aria-label="Filter by status" value={orderStatusFilter} onChange={e => setOrderStatusFilter(e.target.value)}>
+                                        <option value="">All statuses</option>
+                                        {ORDER_STATUSES.map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}
+                                    </select>
+                                    <ChevronDown aria-hidden="true" />
+                                </span>
+                            </div>
+
+                            <div className="adm-card adm-card--flush">
+                                <div className="adm-table-wrap">
+                                    <table className="adm-table">
+                                        <thead><tr><th>Order number</th><th>Customer</th><th>Amount</th><th>Status</th><th>Date</th><th className="adm-actions-col">Actions</th></tr></thead>
                                         <tbody>
-                                            {notifications.map(notif => (
-                                                <tr key={notif.id} className={notif.isRead ? '' : 'unread-row'}>
-                                                    <td>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                            <div className={`status-badge ${notif.type.toLowerCase().replace('_', '-')}`}>
-                                                                {notif.type === 'ORDER_STATUS_UPDATE' ? <ShoppingCart size={14} /> :
-                                                                    notif.type === 'NEW_ORDER' ? <ShoppingCart size={14} /> :
-                                                                        notif.type === 'CREDIT_REQUEST' ? <DollarSign size={14} /> :
-                                                                            <Bell size={14} />}
-                                                                <span style={{ marginLeft: '4px' }}>
-                                                                    {notif.type.replace(/_/g, ' ')}
-                                                                </span>
-                                                            </div>
+                                            {isLoadingOrders ? loadingRow(6, 'Loading orders…') : orders.length === 0 ? (
+                                                <tr><td colSpan={6} className="adm-table-message">No orders yet. Orders appear here when customers place them.</td></tr>
+                                            ) : filteredOrders.length === 0 ? (
+                                                <tr><td colSpan={6} className="adm-table-message">No orders match your search.</td></tr>
+                                            ) : filteredOrders.map(order => (
+                                                <tr key={order.id}>
+                                                    <td className="adm-strong">{order.orderNumber}</td>
+                                                    <td>{order.user?.companyName || order.user?.name || 'Customer'}</td>
+                                                    <td className="adm-num">{formatPrice(order.totalAmount)}</td>
+                                                    <td><span className={`adm-pill adm-pill--${order.status.toLowerCase()}`}>{statusLabel(order.status)}</span></td>
+                                                    <td className="adm-num">{formatDate(order.createdAt)}</td>
+                                                    <td className="adm-actions-col">
+                                                        <div className="adm-row-actions">
+                                                            <button type="button" className="adm-icon-btn" onClick={() => handleViewOrder(order)} aria-label={`View order ${order.orderNumber}`} title="View details"><Eye aria-hidden="true" /></button>
+                                                            <button type="button" className="adm-icon-btn" onClick={() => handleDownloadInvoice(order)} aria-label={`Download invoice for ${order.orderNumber}`} title="Download invoice"><Download aria-hidden="true" /></button>
                                                         </div>
-                                                    </td>
-                                                    <td>
-                                                        <div style={{ fontWeight: notif.isRead ? 'normal' : '600', marginBottom: '0.25rem' }}>
-                                                            {notif.title}
-                                                        </div>
-                                                        <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
-                                                            {notif.message}
-                                                        </div>
-                                                    </td>
-                                                    <td style={{ fontSize: '0.75rem', color: '#888', whiteSpace: 'nowrap' }}>
-                                                        {new Date(notif.createdAt).toLocaleString(undefined, {
-                                                            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-                                                        })}
                                                     </td>
                                                 </tr>
                                             ))}
                                         </tbody>
                                     </table>
                                 </div>
-                            )}
-                        </div>
-                    </div>
-                )}
+                            </div>
+                            {!isLoadingOrders && orders.length > 0 && <p className="adm-count">{plural(filteredOrders.length, 'order')}</p>}
+                        </>
+                    )}
 
-                {/* Settings Tab */}
-                {
-                    activeTab === 'settings' && (
-                        <div className="admin-content">
-                            <div className="admin-header">
-                                <div>
-                                    <h1>Settings</h1>
-                                    <p>Configure your admin preferences</p>
+                    {/* Quotes */}
+                    {activeTab === 'quotes' && (
+                        <>
+                            <div className="adm-page-head">
+                                <h1>Quote requests</h1>
+                                <div className="adm-page-actions">
+                                    <button type="button" className="adm-btn adm-btn--outline" onClick={fetchQuotes}><RefreshCw aria-hidden="true" /> Refresh</button>
                                 </div>
                             </div>
-                            <div className="admin-grid">
-                                <div className="admin-card">
-                                    <div className="card-header">
-                                        <h3>Account Settings</h3>
-                                    </div>
-                                    <div className="modal-body">
-                                        <div className="form-group">
-                                            <label>Admin Name</label>
-                                            <input
-                                                type="text"
-                                                className="search-input"
-                                                value={adminProfileForm.name}
-                                                onChange={(e) => setAdminProfileForm({ ...adminProfileForm, name: e.target.value })}
-                                                placeholder="Enter your name"
-                                            />
-                                        </div>
-                                        <div className="form-group">
-                                            <label>Phone Number</label>
-                                            <input
-                                                type="tel"
-                                                className="search-input"
-                                                value={adminProfileForm.phone}
-                                                onChange={(e) => setAdminProfileForm({ ...adminProfileForm, phone: e.target.value })}
-                                                placeholder="Enter phone number"
-                                            />
-                                        </div>
-                                        <div className="form-group">
-                                            <label>Email Address</label>
-                                            <input type="email" className="search-input" value={user?.email || 'admin@homelia.com'} readOnly style={{ opacity: 0.7 }} />
-                                            <small style={{ color: '#888', fontSize: '12px' }}>Email cannot be changed</small>
-                                        </div>
-                                        <div className="form-group">
-                                            <label>Role</label>
-                                            <input type="text" className="search-input" value="Administrator" readOnly style={{ opacity: 0.7 }} />
-                                        </div>
-                                        <button
-                                            className="btn btn-primary"
-                                            onClick={handleSaveAdminProfile}
-                                            disabled={isSavingProfile}
-                                            style={{ marginTop: '1rem' }}
-                                        >
-                                            {isSavingProfile ? 'Saving...' : 'Save Profile'}
-                                        </button>
-                                    </div>
-                                </div>
-                                <div className="admin-card">
-                                    <div className="card-header">
-                                        <h3>Preferences</h3>
-                                    </div>
-                                    <div className="modal-body">
-                                        <div className="form-group">
-                                            <label>Notifications</label>
-                                            <select className="filter-select" style={{ width: '100%' }}>
-                                                <option value="all">All Notifications</option>
-                                                <option value="important">Important Only</option>
-                                                <option value="none">None</option>
-                                            </select>
-                                        </div>
-                                        <div className="form-group">
-                                            <label>Currency Display</label>
-                                            <select className="filter-select" style={{ width: '100%' }}>
-                                                <option value="inr">₹ INR</option>
-                                                <option value="usd">$ USD</option>
-                                            </select>
-                                        </div>
-                                        <div className="form-group">
-                                            <label>Date Format</label>
-                                            <select className="filter-select" style={{ width: '100%' }}>
-                                                <option value="dd-mm-yyyy">DD-MM-YYYY</option>
-                                                <option value="mm-dd-yyyy">MM-DD-YYYY</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )
-                }
-            </main >
-            {/* Manual Invoice Modal */}
-            {
-                showInvoiceModal && (
-                    <ManualInvoiceModal
-                        onClose={() => setShowInvoiceModal(false)}
-                        onSuccess={() => {
-                            fetchOrders(); // Refresh list
-                            setShowInvoiceModal(false);
-                        }}
-                    />
-                )
-            }
 
-            {/* Credit Action Confirmation Modal */}
-            {
-                creditActionModal.show && (
-                    <div
-                        style={{
-                            position: 'fixed',
-                            inset: 0,
-                            background: 'rgba(0, 0, 0, 0.6)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            zIndex: 9999,
-                            backdropFilter: 'blur(4px)'
-                        }}
-                        onClick={() => setCreditActionModal({ show: false, type: 'approve', request: null })}
-                    >
-                        <div
-                            style={{
-                                background: 'white',
-                                borderRadius: '12px',
-                                boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)',
-                                maxWidth: '450px',
-                                width: '90%',
-                                overflow: 'hidden'
-                            }}
-                            onClick={e => e.stopPropagation()}
-                        >
-                            <div style={{
-                                padding: '1.5rem',
-                                background: creditActionModal.type === 'approve' ? '#5A7A5A' : '#8A4A4A',
-                                color: 'white'
-                            }}>
-                                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 500 }}>
-                                    {creditActionModal.type === 'approve' ? '✓ Approve Credit Request' : '✕ Reject Credit Request'}
-                                </h3>
+                            <div className="adm-toolbar">
+                                <div className="adm-segmented" role="group" aria-label="Show quote requests">
+                                    <button type="button" aria-pressed={quoteView === 'all'} onClick={() => setQuoteView('all')}>All requests</button>
+                                    <button type="button" aria-pressed={quoteView === 'pending'} onClick={() => setQuoteView('pending')}>Pending</button>
+                                </div>
+                                <span className="adm-toolbar-count">{plural(visibleQuotes.length, 'request')}</span>
                             </div>
-                            <div style={{ padding: '1.5rem' }}>
-                                {creditActionModal.request && (
-                                    <div style={{ marginBottom: '1rem' }}>
-                                        <p style={{ margin: '0 0 0.5rem', color: '#57534E', fontSize: '0.9rem' }}>
-                                            <strong>Dealer:</strong> {creditActionModal.request.user?.companyName || creditActionModal.request.user?.name}
-                                        </p>
-                                        <p style={{ margin: '0 0 0.5rem', color: '#57534E', fontSize: '0.9rem' }}>
-                                            <strong>Requested Amount:</strong> ₹{creditActionModal.request.amount?.toLocaleString()}
-                                        </p>
-                                        <p style={{ margin: '0', color: '#57534E', fontSize: '0.9rem' }}>
-                                            <strong>Current Limit:</strong> ₹{creditActionModal.request.currentLimit?.toLocaleString()}
-                                        </p>
-                                    </div>
-                                )}
 
-                                {creditActionModal.type === 'approve' ? (
-                                    <p style={{ color: '#1C1917', fontSize: '0.95rem', margin: 0 }}>
-                                        Are you sure you want to approve this credit limit increase?
-                                    </p>
-                                ) : (
+                            {isLoadingQuotes ? (
+                                <div className="adm-card"><span className="adm-loading" role="status"><Loader2 className="animate-spin" aria-hidden="true" /> Loading quote requests…</span></div>
+                            ) : visibleQuotes.length === 0 ? (
+                                <div className="adm-empty">
+                                    <span className="adm-empty-icon adm-empty-icon--tile"><FileText aria-hidden="true" /></span>
                                     <div>
-                                        <label style={{
-                                            display: 'block',
-                                            fontSize: '0.75rem',
-                                            textTransform: 'uppercase',
-                                            letterSpacing: '0.05em',
-                                            color: '#57534E',
-                                            marginBottom: '0.5rem',
-                                            fontWeight: 600
-                                        }}>
-                                            Rejection Reason
-                                        </label>
-                                        <textarea
-                                            value={rejectReason}
-                                            onChange={e => setRejectReason(e.target.value)}
-                                            placeholder="Enter reason for rejection..."
-                                            style={{
-                                                width: '100%',
-                                                padding: '0.75rem',
-                                                border: '2px solid #E8E6E3',
-                                                borderRadius: '6px',
-                                                resize: 'vertical',
-                                                minHeight: '80px',
-                                                fontSize: '0.9rem'
-                                            }}
-                                        />
+                                        <h2>{quoteView === 'pending' && quotes.length > 0 ? 'No pending quote requests' : 'No quote requests yet'}</h2>
+                                        <p>{quoteView === 'pending' && quotes.length > 0 ? 'Every quote request has been reviewed.' : 'Customer quote requests will appear here.'}</p>
+                                        <Link to="/request-quote" target="_blank" rel="noopener noreferrer" className="adm-text-link adm-text-link--underline">View customer quote form <ArrowUpRight aria-hidden="true" /></Link>
                                     </div>
-                                )}
-                            </div>
-                            <div style={{
-                                padding: '1rem 1.5rem',
-                                borderTop: '1px solid #E8E6E3',
-                                display: 'flex',
-                                gap: '0.75rem',
-                                justifyContent: 'flex-end'
-                            }}>
-                                <button
-                                    onClick={() => setCreditActionModal({ show: false, type: 'approve', request: null })}
-                                    style={{
-                                        padding: '0.6rem 1.25rem',
-                                        border: '2px solid #E8E6E3',
-                                        borderRadius: '6px',
-                                        background: 'white',
-                                        color: '#57534E',
-                                        cursor: 'pointer',
-                                        fontWeight: 500
-                                    }}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    onClick={confirmCreditAction}
-                                    style={{
-                                        padding: '0.6rem 1.25rem',
-                                        border: 'none',
-                                        borderRadius: '6px',
-                                        background: creditActionModal.type === 'approve' ? '#5A7A5A' : '#8A4A4A',
-                                        color: 'white',
-                                        cursor: 'pointer',
-                                        fontWeight: 500
-                                    }}
-                                >
-                                    {creditActionModal.type === 'approve' ? 'Approve' : 'Reject'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )
-            }
+                                </div>
+                            ) : (
+                                <div className="adm-card adm-card--flush">
+                                    <div className="adm-table-wrap">
+                                        <table className="adm-table">
+                                            <thead><tr><th>Quote number</th><th>Customer</th><th>Amount</th><th>Status</th><th>Date</th><th className="adm-actions-col">Actions</th></tr></thead>
+                                            <tbody>
+                                                {visibleQuotes.map(quote => (
+                                                    <tr key={quote.id}>
+                                                        <td className="adm-strong">{quote.quoteNumber}</td>
+                                                        <td>{quote.user?.companyName || quote.user?.name || 'Customer'}</td>
+                                                        <td className="adm-num">{quote.totalAmount ? formatPrice(quote.totalAmount) : '—'}</td>
+                                                        <td><span className={`adm-pill adm-pill--${quote.status.toLowerCase()}`}>{statusLabel(quote.status)}</span></td>
+                                                        <td className="adm-num">{formatDate(quote.createdAt)}</td>
+                                                        <td className="adm-actions-col">
+                                                            <div className="adm-row-actions">
+                                                                <button type="button" className="adm-icon-btn" onClick={() => setSelectedQuote(quote)} aria-label={`View quote ${quote.quoteNumber}`} title="View details"><Eye aria-hidden="true" /></button>
+                                                                {canReviewQuote(quote.status) && (
+                                                                    <>
+                                                                        <button type="button" className="adm-icon-btn adm-icon-btn--approve" onClick={() => handleApproveQuote(quote.id)} aria-label={`Approve quote ${quote.quoteNumber}`} title="Approve"><Check aria-hidden="true" /></button>
+                                                                        <button type="button" className="adm-icon-btn adm-icon-btn--reject" onClick={() => handleRejectQuote(quote.id)} aria-label={`Reject quote ${quote.quoteNumber}`} title="Reject"><X aria-hidden="true" /></button>
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
 
-            {/* Toast Notification */}
-            {
-                toast && (
-                    <div
-                        style={{
-                            position: 'fixed',
-                            top: '20px',
-                            right: '20px',
-                            padding: '1rem 1.5rem',
-                            borderRadius: '8px',
-                            backgroundColor: toast.type === 'success' ? '#5A7A5A' : '#8A4A4A',
-                            color: 'white',
-                            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.25)',
-                            zIndex: 10000,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.75rem',
-                            maxWidth: '400px'
-                        }}
-                    >
-                        <span style={{ fontSize: '1.25rem' }}>{toast.type === 'success' ? '✓' : '✕'}</span>
-                        <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>{toast.message}</span>
-                        <button
-                            onClick={() => setToast(null)}
-                            style={{
-                                background: 'transparent',
-                                border: 'none',
-                                color: 'white',
-                                cursor: 'pointer',
-                                marginLeft: 'auto',
-                                fontSize: '1.25rem',
-                                opacity: 0.7
-                            }}
-                        >
-                            ×
-                        </button>
-                    </div>
-                )
-            }
-        </div >
+                    {/* Credit requests */}
+                    {activeTab === 'credit-requests' && (
+                        <>
+                            <div className="adm-page-head">
+                                <h1>Credit requests</h1>
+                                <div className="adm-page-actions">
+                                    <button type="button" className="adm-btn adm-btn--outline" onClick={creditView === 'pending' ? fetchCreditRequests : fetchCreditHistory}><RefreshCw aria-hidden="true" /> Refresh</button>
+                                </div>
+                            </div>
+
+                            <div className="adm-tabs">
+                                <div className="adm-tab-list" role="group" aria-label="Credit request view">
+                                    <button type="button" aria-pressed={creditView === 'pending'} onClick={() => setCreditView('pending')}>Pending</button>
+                                    <button type="button" aria-pressed={creditView === 'history'} onClick={() => setCreditView('history')}>History</button>
+                                </div>
+                                <span className="adm-tabs-count">{creditRequests.length} pending</span>
+                            </div>
+
+                            {(creditView === 'pending' ? isLoadingCreditRequests : isLoadingCreditHistory) ? (
+                                <div className="adm-card"><span className="adm-loading" role="status"><Loader2 className="animate-spin" aria-hidden="true" /> Loading requests…</span></div>
+                            ) : (creditView === 'pending' ? creditRequests : creditHistory).length === 0 ? (
+                                <div className="adm-empty">
+                                    <span className="adm-empty-icon"><CircleCheck aria-hidden="true" /></span>
+                                    <div>
+                                        <h2>{creditView === 'pending' ? 'No pending credit requests' : 'No reviewed requests yet'}</h2>
+                                        <p>{creditView === 'pending' ? 'Dealer credit limit requests will appear here for review.' : 'Approved and rejected credit requests will be listed here.'}</p>
+                                        {creditView === 'pending' && <button type="button" className="adm-text-link adm-text-link--underline" onClick={() => setCreditView('history')}>View request history <ArrowRight aria-hidden="true" /></button>}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="adm-card adm-card--flush">
+                                    <div className="adm-table-wrap">
+                                        <table className="adm-table">
+                                            <thead><tr><th>Date</th><th>Dealer</th><th>Current limit</th><th>Requested limit</th><th>Increase</th><th>Notes</th><th>Status</th>{creditView === 'pending' && <th className="adm-actions-col">Actions</th>}</tr></thead>
+                                            <tbody>
+                                                {(creditView === 'pending' ? creditRequests : creditHistory).map(req => (
+                                                    <tr key={req.id}>
+                                                        <td className="adm-num">{formatDate(req.createdAt)}</td>
+                                                        <td><span className="adm-cell-title">{req.user?.companyName || req.user?.name}</span>{req.user?.companyName && <span className="adm-cell-sub">{req.user?.name}</span>}</td>
+                                                        <td className="adm-num">{formatPrice(req.currentLimit || 0)}</td>
+                                                        <td className="adm-num adm-strong">{formatPrice(req.amount || 0)}</td>
+                                                        <td className="adm-num adm-positive">+{formatPrice(req.requestedIncrease || 0)}</td>
+                                                        <td className="adm-notes" title={req.notes}>{req.notes || '—'}</td>
+                                                        <td><span className={`adm-pill adm-pill--${req.status.toLowerCase()}`}>{statusLabel(req.status)}</span></td>
+                                                        {creditView === 'pending' && (
+                                                            <td className="adm-actions-col">
+                                                                <div className="adm-row-actions">
+                                                                    <button type="button" className="adm-icon-btn adm-icon-btn--approve" onClick={() => handleApproveCredit(req)} aria-label="Approve request" title="Approve"><Check aria-hidden="true" /></button>
+                                                                    <button type="button" className="adm-icon-btn adm-icon-btn--reject" onClick={() => handleRejectCredit(req)} aria-label="Reject request" title="Reject"><X aria-hidden="true" /></button>
+                                                                </div>
+                                                            </td>
+                                                        )}
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
+
+                    {/* Users */}
+                    {activeTab === 'users' && (
+                        <>
+                            <div className="adm-page-head">
+                                <div className="adm-title-group">
+                                    <h1>Users</h1>
+                                    <span className="adm-title-count">{plural(usersList.length, 'user')}</span>
+                                </div>
+                                <div className="adm-page-actions">
+                                    <button type="button" className="adm-btn adm-btn--primary" onClick={() => setShowAddUserModal(true)}><Plus aria-hidden="true" /> Add user</button>
+                                </div>
+                            </div>
+
+                            <div className="adm-card adm-filters adm-filters--card">
+                                <label className="adm-search">
+                                    <Search aria-hidden="true" />
+                                    <input type="search" placeholder="Search name or email" aria-label="Search name or email" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+                                </label>
+                                <span className="adm-select">
+                                    <select aria-label="Filter by role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+                                        <option value="">All roles</option>
+                                        <option value="ADMIN">Admin</option>
+                                        <option value="DEALER">Dealer</option>
+                                        <option value="B2B_CUSTOMER">B2B customer</option>
+                                        <option value="RETAIL_CUSTOMER">Retail customer</option>
+                                    </select>
+                                    <ChevronDown aria-hidden="true" />
+                                </span>
+                                <span className="adm-select">
+                                    <select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                                        <option value="">All statuses</option>
+                                        <option value="active">Active</option>
+                                        <option value="pending">Pending</option>
+                                        <option value="suspended">Suspended</option>
+                                    </select>
+                                    <ChevronDown aria-hidden="true" />
+                                </span>
+                            </div>
+
+                            <div className="adm-card adm-card--flush">
+                                <div className="adm-table-wrap">
+                                    <table className="adm-table">
+                                        <thead><tr><th>User</th><th>Company</th><th>Role</th><th>Status</th><th className="adm-actions-col">Actions</th></tr></thead>
+                                        <tbody>
+                                            {filteredUsers.length === 0 ? (
+                                                <tr><td colSpan={5} className="adm-table-message">{usersList.length === 0 ? 'No users yet.' : 'No users match these filters.'}</td></tr>
+                                            ) : filteredUsers.map(u => (
+                                                <tr key={u.id}>
+                                                    <td><span className="adm-cell-title">{u.name}</span><span className="adm-cell-sub">{u.email}</span></td>
+                                                    <td>{u.companyName || '—'}</td>
+                                                    <td><span className={`adm-role ${u.role === 'ADMIN' ? 'adm-role--admin' : ''}`}>{roleLabel(u.role)}</span></td>
+                                                    <td><span className={`adm-pill adm-pill--dot adm-pill--${u.status}`}>{u.status}</span></td>
+                                                    <td className="adm-actions-col">
+                                                        <div className="adm-row-actions">
+                                                            <button type="button" className="adm-icon-btn adm-icon-btn--plain" onClick={() => handleViewUser(u)} aria-label={`View ${u.name}`} title="View user"><Eye aria-hidden="true" /></button>
+                                                            <div className="adm-menu">
+                                                                <button type="button" className="adm-icon-btn adm-icon-btn--plain" aria-haspopup="menu" aria-expanded={openUserMenu?.id === u.id} aria-label={`More actions for ${u.name}`} onClick={(e) => { e.stopPropagation(); toggleUserMenu(u.id, e.currentTarget); }}><EllipsisVertical aria-hidden="true" /></button>
+                                                                {openUserMenu && openUserMenu.id === u.id && (
+                                                                    <div className="adm-menu-list" role="menu" style={{ top: openUserMenu.top, bottom: openUserMenu.bottom, right: openUserMenu.right }} onClick={e => e.stopPropagation()}>
+                                                                        {u.status === 'pending' && <button type="button" role="menuitem" onClick={() => { setOpenUserMenu(null); handleApproveUser(u.id); }}><UserCheck aria-hidden="true" /> Approve account</button>}
+                                                                        {u.status !== 'suspended' && u.id !== user?.id && <button type="button" role="menuitem" onClick={() => { setOpenUserMenu(null); handleRejectUser(u.id); }}><Ban aria-hidden="true" /> Suspend account</button>}
+                                                                        {u.id !== user?.id && <button type="button" role="menuitem" className="adm-menu-danger" onClick={() => { setOpenUserMenu(null); handleDeleteUser(u.id); }}><Trash2 aria-hidden="true" /> Delete user</button>}
+                                                                        {u.id === user?.id && <span className="adm-menu-note">This is your account</span>}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </>
+                    )}
+
+                    {/* Products */}
+                    {activeTab === 'products' && (
+                        <>
+                            <div className="adm-page-head">
+                                <h1>Products</h1>
+                                <div className="adm-page-actions">
+                                    <Link to="/catalog" target="_blank" rel="noopener noreferrer" className="adm-btn adm-btn--outline">View catalogue <ArrowUpRight aria-hidden="true" /></Link>
+                                </div>
+                            </div>
+                            <div className="adm-empty">
+                                <span className="adm-empty-icon adm-empty-icon--tile"><Package aria-hidden="true" /></span>
+                                <div>
+                                    <h2>Products are managed in the catalogue</h2>
+                                    <p>Browse and filter every Durian and Rockstar laminate from the storefront catalogue.</p>
+                                    <Link to="/catalog" target="_blank" rel="noopener noreferrer" className="adm-text-link adm-text-link--underline">Browse catalogue <ArrowUpRight aria-hidden="true" /></Link>
+                                </div>
+                            </div>
+                        </>
+                    )}
+
+                    {/* Reports */}
+                    {activeTab === 'reports' && (
+                        <>
+                            <div className="adm-page-head"><h1>Analytics &amp; reports</h1></div>
+                            <dl className="adm-stats">
+                                <div><dt>Total revenue</dt><dd>{formatPrice(dashboardStats?.revenue?.total || 0)}</dd></div>
+                                <div><dt>Total orders</dt><dd>{dashboardStats?.orders?.total ?? 0}</dd></div>
+                                <div><dt>Pending orders</dt><dd>{dashboardStats?.orders?.pending ?? 0}</dd></div>
+                                <div><dt>Pending quotes</dt><dd>{dashboardStats?.quotes?.pending ?? 0}</dd></div>
+                            </dl>
+                            <section className="adm-card" aria-labelledby="order-status-title">
+                                <div className="adm-card-head"><h2 id="order-status-title">Order status</h2></div>
+                                <div className="adm-table-wrap">
+                                    <table className="adm-table adm-table--compact">
+                                        <thead><tr><th>Status</th><th className="adm-count-col">Orders</th></tr></thead>
+                                        <tbody>
+                                            {!orderStatusCounts ? loadingRow(2, 'Loading…') : ORDER_STATUSES.filter(s => s === 'PENDING' || orderStatusCounts[s] > 0).map(status => (
+                                                <tr key={status}><td>{statusLabel(status)}</td><td className="adm-count-col adm-num">{orderStatusCounts[status]}</td></tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+                            <p className="adm-footnote">Detailed exports are not available yet.</p>
+                        </>
+                    )}
+
+                    {/* Notifications */}
+                    {activeTab === 'notifications' && (
+                        <>
+                            <div className="adm-page-head">
+                                <h1>Notifications</h1>
+                                <div className="adm-page-actions">
+                                    <button type="button" className="adm-btn adm-btn--outline" onClick={handleMarkAllNotificationsRead} disabled={!notifications.some(n => !n.isRead)}><CheckCheck aria-hidden="true" /> Mark all as read</button>
+                                </div>
+                            </div>
+                            {isLoadingNotifications ? (
+                                <div className="adm-card"><span className="adm-loading" role="status"><Loader2 className="animate-spin" aria-hidden="true" /> Loading notifications…</span></div>
+                            ) : notifications.length === 0 ? (
+                                <div className="adm-empty">
+                                    <span className="adm-empty-icon"><Bell aria-hidden="true" /></span>
+                                    <div>
+                                        <h2>You’re all caught up</h2>
+                                        <p>New orders, quotes and account updates will appear here.</p>
+                                    </div>
+                                </div>
+                            ) : notificationDays.map(day => (
+                                <section key={day.key} className="adm-notice-day" aria-label={day.label}>
+                                    <h2>{day.label}</h2>
+                                    <ul>
+                                        {day.groups.map(group => {
+                                            const latest = group.items[0];
+                                            const expanded = expandedNotifications.includes(group.key);
+                                            const unread = group.items.some(n => !n.isRead);
+                                            const Icon = notificationIcon(latest.type);
+                                            return (
+                                                <li key={group.key} className={`adm-notice ${unread ? 'is-unread' : ''}`}>
+                                                    <div className="adm-notice-row">
+                                                        <span className="adm-notice-dot" aria-label={unread ? 'Unread' : undefined} />
+                                                        <span className="adm-notice-icon"><Icon aria-hidden="true" /></span>
+                                                        <span className="adm-notice-copy">
+                                                            <strong>{latest.title}</strong>
+                                                            <span>{group.items.length > 1 ? notificationReference(latest) || latest.message : latest.message}</span>
+                                                        </span>
+                                                        <time className="adm-notice-time" dateTime={latest.createdAt}>{formatTime(latest.createdAt)}</time>
+                                                        {group.items.length > 1 ? (
+                                                            <button type="button" className="adm-notice-toggle" aria-expanded={expanded} onClick={() => setExpandedNotifications(prev => expanded ? prev.filter(k => k !== group.key) : [...prev, group.key])}>
+                                                                {group.items.length} updates <ChevronDown aria-hidden="true" />
+                                                            </button>
+                                                        ) : <span className="adm-notice-toggle" aria-hidden="true" />}
+                                                    </div>
+                                                    {expanded && (
+                                                        <ol className="adm-notice-updates">
+                                                            {group.items.map(n => (
+                                                                <li key={n.id}>
+                                                                    <span><strong>{n.title}</strong> {n.message}</span>
+                                                                    <time dateTime={n.createdAt}>{formatTime(n.createdAt)}</time>
+                                                                </li>
+                                                            ))}
+                                                        </ol>
+                                                    )}
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </section>
+                            ))}
+                        </>
+                    )}
+
+                    {/* Settings */}
+                    {activeTab === 'settings' && (
+                        <>
+                            <div className="adm-page-head"><h1>Settings</h1></div>
+                            <div className="adm-settings-grid">
+                                <section className="adm-card" aria-labelledby="account-settings-title">
+                                    <div className="adm-card-head"><h2 id="account-settings-title">Account settings</h2></div>
+                                    <div className="adm-form-stack">
+                                        <label className="adm-field adm-field--caps">Admin name<input type="text" value={adminProfileForm.name} onChange={(e) => setAdminProfileForm({ ...adminProfileForm, name: e.target.value })} placeholder="Enter your name" autoComplete="name" /></label>
+                                        <label className="adm-field adm-field--caps">Phone number<input type="tel" value={adminProfileForm.phone} onChange={(e) => setAdminProfileForm({ ...adminProfileForm, phone: e.target.value })} placeholder="Enter phone number" autoComplete="tel" /></label>
+                                        <label className="adm-field adm-field--caps">Email address<span className="adm-locked"><input type="email" value={user?.email || ''} readOnly aria-describedby="locked-note" /><Lock aria-hidden="true" /></span></label>
+                                        <label className="adm-field adm-field--caps">Role<span className="adm-locked"><input type="text" value="Administrator" readOnly aria-describedby="locked-note" /><Lock aria-hidden="true" /></span></label>
+                                        <p id="locked-note" className="adm-sr-only">This field can’t be changed here.</p>
+                                    </div>
+                                </section>
+                                <section className="adm-card" aria-labelledby="preferences-title">
+                                    <div className="adm-card-head"><h2 id="preferences-title">Preferences</h2></div>
+                                    <div className="adm-form-stack">
+                                        <label className="adm-field adm-field--caps">Notifications
+                                            <span className="adm-select"><select defaultValue="all"><option value="all">All notifications</option><option value="important">Important only</option><option value="none">None</option></select><ChevronDown aria-hidden="true" /></span>
+                                        </label>
+                                        <label className="adm-field adm-field--caps">Currency
+                                            <span className="adm-select"><select defaultValue="inr"><option value="inr">₹ INR</option><option value="usd">$ USD</option></select><ChevronDown aria-hidden="true" /></span>
+                                        </label>
+                                        <label className="adm-field adm-field--caps">Date format
+                                            <span className="adm-select"><select defaultValue="dd-mm-yyyy"><option value="dd-mm-yyyy">DD-MM-YYYY</option><option value="mm-dd-yyyy">MM-DD-YYYY</option></select><ChevronDown aria-hidden="true" /></span>
+                                        </label>
+                                    </div>
+                                </section>
+                            </div>
+                            <div className="adm-card adm-save-bar">
+                                <button type="button" className="adm-btn adm-btn--primary adm-btn--lg" onClick={handleSaveAdminProfile} disabled={isSavingProfile}>
+                                    {isSavingProfile ? <><Loader2 className="animate-spin" aria-hidden="true" /> Saving…</> : 'Save changes'}
+                                </button>
+                            </div>
+                        </>
+                    )}
+                </main>
+            </div>
+        </div>
     );
 };
+
+// ---------- Shared labels and formatting ----------
+const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'INVOICED', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
+const PENDING_QUOTE_STATUSES = ['PENDING', 'REQUESTED', 'UNDER_REVIEW'];
+const canReviewQuote = (status: string) => status === 'PENDING' || status === 'REQUESTED';
+
+const TAB_TITLES: Record<string, string> = {
+    overview: 'Dashboard',
+    orders: 'Orders',
+    quotes: 'Quotes',
+    'credit-requests': 'Credit requests',
+    users: 'Users',
+    products: 'Products',
+    reports: 'Analytics & reports',
+    notifications: 'Notifications',
+    settings: 'Settings',
+};
+
+function statusLabel(status: string) {
+    const text = status.replace(/_/g, ' ').toLowerCase();
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function roleLabel(role: string) {
+    return role === 'B2B_CUSTOMER' ? 'B2B customer' : role === 'RETAIL_CUSTOMER' ? 'Retail customer' : statusLabel(role);
+}
+
+function plural(count: number, word: string) {
+    return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+// DD-MM-YYYY, matching the admin date format
+function formatDate(value: string) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()}`;
+}
+
+function formatTime(value: string) {
+    return new Date(value).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
+}
+
+// What a notification is about: used to group related updates and as the row's second line
+function notificationGroupKey(n: Notification) {
+    const data = n.data || {};
+    return String(data.orderNumber || data.quoteNumber || data.userId || n.id);
+}
+
+function notificationReference(n: Notification) {
+    const data = n.data || {};
+    if (typeof data.orderNumber === 'string') return data.orderNumber;
+    if (typeof data.quoteNumber === 'string') return data.quoteNumber;
+    return '';
+}
+
+function notificationIcon(type: string) {
+    if (type === 'NEW_ORDER' || type === 'ORDER_STATUS_UPDATE' || type === 'SHIPMENT_UPDATE') return ShoppingCart;
+    if (type === 'NEW_QUOTE' || type === 'QUOTE_STATUS_UPDATE') return FileText;
+    if (type === 'USER_REGISTERED') return UserPlus;
+    if (type === 'PAYMENT_RECEIVED' || type === 'PAYMENT_FAILED') return IndianRupee;
+    return Bell;
+}
 
 export default AdminDashboard;

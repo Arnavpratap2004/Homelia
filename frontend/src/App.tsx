@@ -22,6 +22,7 @@ import BulkOrder from './pages/BulkOrder';
 import NotFound from './pages/NotFound';
 // Role-specific dashboards
 import AdminDashboard from './pages/admin/AdminDashboard';
+import AdminLogin from './pages/admin/AdminLogin';
 import DealerDashboard from './pages/dealer/DealerDashboard';
 import ScrollToTop from './components/ScrollToTop';
 
@@ -93,10 +94,11 @@ function App() {
                             <Route path="/bulk-order" element={<BulkOrder />} />
 
                             {/* Admin Routes - Standalone layout */}
+                            <Route path="/admin/login" element={<AdminLogin />} />
                             <Route
                                 path="/admin/*"
                                 element={
-                                    <ProtectedRoute allowedRoles={['ADMIN']}>
+                                    <ProtectedRoute allowedRoles={['ADMIN']} redirectTo="/admin/login">
                                         <AdminDashboard />
                                     </ProtectedRoute>
                                 }

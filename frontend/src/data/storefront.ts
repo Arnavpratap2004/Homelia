@@ -1,8 +1,8 @@
 import { products, type Product } from './products';
 
 export const editorialImage = (name: string) => `/editorial/${name}.webp`;
-// React 18 only forwards the lowercase attribute; `fetchPriority` triggers a warning and is dropped.
-export const highPriority = { fetchpriority: 'high' } as Record<string, string>;
+// Spread onto above-the-fold images so the browser fetches them first.
+export const highPriority = { fetchPriority: 'high' } as const;
 export const catalogueRequestPath = '/contact?topic=catalogue';
 export const wishlistPath = '/catalog?saved=1';
 
