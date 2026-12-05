@@ -46,8 +46,8 @@ const rejectSchema = z.object({
 });
 
 const convertSchema = z.object({
-    shippingAddress: z.record(z.unknown()),
-    billingAddress: z.record(z.unknown()),
+    shippingAddress: z.record(z.string(), z.unknown()),
+    billingAddress: z.record(z.string(), z.unknown()),
 });
 
 // POST /api/quotes - Submit RFQ

@@ -15,8 +15,8 @@ const createOrderSchema = z.object({
         productId: z.string().uuid(),
         quantity: z.number().int().min(1),
     })).min(1),
-    shippingAddress: z.record(z.unknown()),
-    billingAddress: z.record(z.unknown()),
+    shippingAddress: z.record(z.string(), z.unknown()),
+    billingAddress: z.record(z.string(), z.unknown()),
     notes: z.string().optional(),
     quoteId: z.string().uuid().optional(),
 });

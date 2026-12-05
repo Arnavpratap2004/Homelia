@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 // Load environment variables (skip if already set in production)
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.join(__dirname, '../../.env') });
+dotenv.config({ path: path.join(__dirname, '../../.env'), quiet: true });
 
 interface EnvConfig {
     // Server

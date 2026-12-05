@@ -1,7 +1,11 @@
+import dotenv from 'dotenv';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, Role, Brand, Category, Finish } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
-const prisma = new PrismaClient();
+dotenv.config({ quiet: true });
+if (!process.env.DATABASE_URL) throw new Error('Missing environment variable: DATABASE_URL');
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 // Hardcoded UUIDs to ensure consistency with frontend mock data
 const PRODUCT_IDS = {

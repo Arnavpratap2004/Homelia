@@ -1,9 +1,9 @@
 import express from 'express';
-import { PrismaClient } from '@prisma/client';
 import { authenticate, AuthenticatedRequest } from '../middleware/auth.js';
+import { prisma } from '../config/database.js';
 
 const router = express.Router();
-const prisma = new PrismaClient();
+
 
 // Create a credit limit increase request (DEALER only)
 router.post('/request', authenticate, async (req: AuthenticatedRequest, res) => {

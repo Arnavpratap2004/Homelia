@@ -104,10 +104,11 @@ export function notFoundHandler(req: Request, res: Response): void {
 }
 
 // Async handler wrapper to catch errors
-export function asyncHandler<T>(
-    fn: (req: Request, res: Response, next: NextFunction) => Promise<T>
+// Req lets handlers declare a narrower request type, such as AuthenticatedRequest
+export function asyncHandler<T, Req extends Request = Request>(
+    fn: (req: Req, res: Response, next: NextFunction) => Promise<T>
 ) {
     return (req: Request, res: Response, next: NextFunction): void => {
-        Promise.resolve(fn(req, res, next)).catch(next);
+        Promise.resolve(fn(req as Req, res, next)).catch(next);
     };
 }

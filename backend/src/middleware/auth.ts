@@ -9,7 +9,8 @@ export interface AuthPayload {
     role: Role;
 }
 
-export interface AuthenticatedRequest extends Request {
+// Route params are always plain strings here (no wildcard routes)
+export interface AuthenticatedRequest extends Request<Record<string, string>> {
     user?: AuthPayload;
 }
 

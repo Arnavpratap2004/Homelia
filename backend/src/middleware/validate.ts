@@ -1,10 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
-import { ZodError, ZodSchema } from 'zod';
+import { ZodError, type ZodType } from 'zod';
 
 interface ValidationTarget {
-    body?: ZodSchema;
-    query?: ZodSchema;
-    params?: ZodSchema;
+    body?: ZodType;
+    query?: ZodType;
+    params?: ZodType;
 }
 
 // Validate request body, query, params using Zod schemas
@@ -15,15 +15,16 @@ export function validate(schemas: ValidationTarget) {
                 req.body = await schemas.body.parseAsync(req.body);
             }
             if (schemas.query) {
-                req.query = await schemas.query.parseAsync(req.query);
+                // Express 5 exposes req.query through a getter, so replace it with a plain value
+                Object.defineProperty(req, 'query', { value: await schemas.query.parseAsync(req.query), writable: true, configurable: true, enumerable: true });
             }
             if (schemas.params) {
-                req.params = await schemas.params.parseAsync(req.params);
+                req.params = await schemas.params.parseAsync(req.params) as Request['params'];
             }
             next();
         } catch (error) {
             if (error instanceof ZodError) {
-                const errors = error.errors.map(err => ({
+                const errors = error.issues.map(err => ({
                     field: err.path.join('.'),
                     message: err.message,
                 }));
@@ -41,16 +42,16 @@ export function validate(schemas: ValidationTarget) {
 }
 
 // Helper to validate just body
-export function validateBody(schema: ZodSchema) {
+export function validateBody(schema: ZodType) {
     return validate({ body: schema });
 }
 
 // Helper to validate just query
-export function validateQuery(schema: ZodSchema) {
+export function validateQuery(schema: ZodType) {
     return validate({ query: schema });
 }
 
 // Helper to validate just params
-export function validateParams(schema: ZodSchema) {
+export function validateParams(schema: ZodType) {
     return validate({ params: schema });
 }

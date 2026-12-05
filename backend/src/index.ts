@@ -59,6 +59,12 @@ app.use(cors({
 // Request parsing
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+// Keep Express 4 behaviour: nested query strings and an empty object when no body was sent
+app.set('query parser', 'extended');
+app.use((req, _res, next) => {
+    req.body ??= {};
+    next();
+});
 
 // Logging
 if (env.nodeEnv !== 'test') {
@@ -97,7 +103,12 @@ async function start() {
         await connectRedis();
 
         // Start Express server
-        app.listen(env.port, '0.0.0.0', () => {
+        app.listen(env.port, '0.0.0.0', (error?: Error) => {
+            // Express 5 reports listen errors (such as a port in use) here instead of throwing
+            if (error) {
+                console.error('❌ Failed to start server:', error);
+                process.exit(1);
+            }
             console.log(`
 ╔════════════════════════════════════════════════════════╗
 ║                                                        ║

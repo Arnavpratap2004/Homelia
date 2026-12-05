@@ -53,7 +53,7 @@ const createProductSchema = z.object({
     images: z.array(z.string()).optional(),
     colors: z.array(z.string()).optional(),
     description: z.string().optional(),
-    technicalSpecs: z.record(z.string()).optional(),
+    technicalSpecs: z.record(z.string(), z.string()).optional(),
     isActive: z.boolean().optional(),
     isFeatured: z.boolean().optional(),
     isBestseller: z.boolean().optional(),
@@ -66,7 +66,7 @@ const updateStockSchema = z.object({
 // GET /api/products - List products with filters
 router.get('/',
     validateQuery(listQuerySchema),
-    asyncHandler(async (req: Request, res: Response) => {
+    asyncHandler(async (req: Request<Record<string, string>>, res: Response) => {
         const result = await productService.list(req.query as never);
         res.json({
             success: true,
@@ -77,7 +77,7 @@ router.get('/',
 
 // GET /api/products/featured - Get featured products
 router.get('/featured',
-    asyncHandler(async (req: Request, res: Response) => {
+    asyncHandler(async (req: Request<Record<string, string>>, res: Response) => {
         const limit = Number(req.query.limit) || 10;
         const products = await productService.getFeatured(limit);
         res.json({
@@ -89,7 +89,7 @@ router.get('/featured',
 
 // GET /api/products/bestsellers - Get bestsellers
 router.get('/bestsellers',
-    asyncHandler(async (req: Request, res: Response) => {
+    asyncHandler(async (req: Request<Record<string, string>>, res: Response) => {
         const limit = Number(req.query.limit) || 10;
         const products = await productService.getBestsellers(limit);
         res.json({
@@ -101,7 +101,7 @@ router.get('/bestsellers',
 
 // GET /api/products/collections - Get unique collections
 router.get('/collections',
-    asyncHandler(async (req: Request, res: Response) => {
+    asyncHandler(async (req: Request<Record<string, string>>, res: Response) => {
         const brand = req.query.brand as Brand | undefined;
         const collections = await productService.getCollections(brand);
         res.json({
@@ -113,7 +113,7 @@ router.get('/collections',
 
 // GET /api/products/brand/:brand - Get products by brand
 router.get('/brand/:brand',
-    asyncHandler(async (req: Request, res: Response) => {
+    asyncHandler(async (req: Request<Record<string, string>>, res: Response) => {
         const brand = req.params.brand.toUpperCase() as Brand;
         const limit = Number(req.query.limit) || 20;
         const products = await productService.getByBrand(brand, limit);
@@ -127,7 +127,7 @@ router.get('/brand/:brand',
 // GET /api/products/:id - Get product by ID
 router.get('/:id',
     validateParams(idParamSchema),
-    asyncHandler(async (req: Request, res: Response) => {
+    asyncHandler(async (req: Request<Record<string, string>>, res: Response) => {
         const product = await productService.getById(req.params.id);
         res.json({
             success: true,
@@ -141,7 +141,7 @@ router.post('/',
     authenticate,
     requireAdmin,
     validateBody(createProductSchema),
-    asyncHandler(async (req: Request, res: Response) => {
+    asyncHandler(async (req: Request<Record<string, string>>, res: Response) => {
         const product = await productService.create(req.body);
         res.status(201).json({
             success: true,
@@ -157,7 +157,7 @@ router.put('/:id',
     requireAdmin,
     validateParams(idParamSchema),
     validateBody(createProductSchema.partial()),
-    asyncHandler(async (req: Request, res: Response) => {
+    asyncHandler(async (req: Request<Record<string, string>>, res: Response) => {
         const product = await productService.update(req.params.id, req.body);
         res.json({
             success: true,
@@ -173,7 +173,7 @@ router.patch('/:id/stock',
     requireAdmin,
     validateParams(idParamSchema),
     validateBody(updateStockSchema),
-    asyncHandler(async (req: Request, res: Response) => {
+    asyncHandler(async (req: Request<Record<string, string>>, res: Response) => {
         await productService.updateStock(req.params.id, req.body.quantity);
         res.json({
             success: true,
@@ -187,7 +187,7 @@ router.delete('/:id',
     authenticate,
     requireAdmin,
     validateParams(idParamSchema),
-    asyncHandler(async (req: Request, res: Response) => {
+    asyncHandler(async (req: Request<Record<string, string>>, res: Response) => {
         await productService.delete(req.params.id);
         res.json({
             success: true,

@@ -9,7 +9,8 @@ import { editorialImage } from '../../data/storefront';
 import './CatalogueViewer.css';
 import './CatalogueReader.css';
 
-// PDF.js worker — served from public/ for reliable Vite compatibility
+// PDF.js worker (legacy build, for older Safari and Chrome) served from public/.
+// Copy it again from node_modules/pdfjs-dist/legacy/build/ whenever react-pdf is updated.
 pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
 interface CatalogueViewerProps {
@@ -486,6 +487,7 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch, appear
         ) : (
           <Document
             file={pdfUrl}
+            suspense={false}
             onLoadSuccess={onDocumentLoadSuccess}
             loading={<div className="cv-loading-container" role="status" aria-label="Loading catalogue"><div className="cv-loading-skeleton" /></div>}
             className="cv-document-wrapper"
