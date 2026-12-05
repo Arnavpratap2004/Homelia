@@ -1,6 +1,7 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import CatalogueViewer from "./CatalogueViewer";
+
+const CatalogueViewer = lazy(() => import("./CatalogueViewer"));
 
 // useOutsideClick hook
 export const useOutsideClick = (
@@ -56,10 +57,11 @@ export interface ExpandableCardItem {
     title: string;
     description: string;
     thumbnail: string;
+    previewCover?: string;
     icon?: string;
     ctaText: string;
     ctaLink: string;
-    content: () => React.ReactNode;
+    content?: () => React.ReactNode;
 }
 
 interface ExpandableCardProps {
@@ -79,14 +81,14 @@ export function ExpandableCards({ cards }: ExpandableCardProps) {
             }
         }
 
-        if (active) {
-            document.body.style.overflow = "hidden";
-        } else {
-            document.body.style.overflow = "auto";
-        }
-
+        if (!active) return;
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
         window.addEventListener("keydown", onKeyDown);
-        return () => window.removeEventListener("keydown", onKeyDown);
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            window.removeEventListener("keydown", onKeyDown);
+        };
     }, [active]);
 
     useOutsideClick(ref as React.RefObject<HTMLDivElement>, () => {
@@ -97,12 +99,9 @@ export function ExpandableCards({ cards }: ExpandableCardProps) {
         <>
             {/* Catalogue Viewer - Premium PDF experience */}
             {active && (
-                <CatalogueViewer
-                    card={active}
-                    cards={cards}
-                    onClose={() => setActive(null)}
-                    onSwitch={(card) => setActive(card)}
-                />
+                <Suspense fallback={<p className="route-loading" role="status">Opening catalogue…</p>}>
+                    <CatalogueViewer card={active} cards={cards} onClose={() => setActive(null)} onSwitch={setActive} />
+                </Suspense>
             )}
 
             <ul className="expandable-cards-grid">

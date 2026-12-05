@@ -57,12 +57,12 @@ const BrandPage = () => {
 
     if (!brand) {
         return (
-            <div className="brand-not-found">
-                <div className="container">
-                    <h1>Brand Not Found</h1>
-                    <Link to="/" className="btn btn-primary">Go to Home</Link>
-                </div>
-            </div>
+            <section className="store-not-found store-wrap">
+                <p className="store-not-found-code">Brand not found</p>
+                <h1>We couldn't find that brand</h1>
+                <p>Browse our Durian and Rockstar collections, or explore every laminate in the catalogue.</p>
+                <Link to="/catalog" className="editorial-link">Browse laminates <ArrowRight size={18} /></Link>
+            </section>
         );
     }
 

@@ -1,11 +1,13 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import {
   ChevronLeft, ChevronRight, ChevronDown, Check,
-  Minus, Plus, Download, X, Maximize2, PanelLeftClose, PanelLeft, Clock
+  Minus, Plus, Download, X, Maximize2, Maximize, PanelLeftClose, PanelLeft, Clock, ChevronsLeft
 } from 'lucide-react';
-import { ExpandableCardItem } from './ExpandableCards';
+import type { ExpandableCardItem } from './ExpandableCards';
+import { editorialImage } from '../../data/storefront';
 import './CatalogueViewer.css';
+import './CatalogueReader.css';
 
 // PDF.js worker — served from public/ for reliable Vite compatibility
 pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
@@ -15,15 +17,55 @@ interface CatalogueViewerProps {
   cards: ExpandableCardItem[];
   onClose: () => void;
   onSwitch: (card: ExpandableCardItem) => void;
+  appearance?: 'editorial';
 }
 
-export default function CatalogueViewer({ card, cards, onClose, onSwitch }: CatalogueViewerProps) {
+type LoadedPage = Parameters<NonNullable<React.ComponentProps<typeof Page>['onLoadSuccess']>>[0];
+const desktopSidebar = '(min-width: 761px)';
+const canShowThumbnails = () => window.matchMedia(desktopSidebar).matches;
+const subscribeToWidth = (notify: () => void) => {
+  const query = window.matchMedia(desktopSidebar);
+  query.addEventListener('change', notify);
+  return () => query.removeEventListener('change', notify);
+};
+
+function PageThumbnail({ number, active, width, ratio, onSelect }: {
+  number: number; active: boolean; width: number; ratio: number; onSelect: (page: number) => void;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const button = ref.current;
+    if (!button) return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
+      root: button.closest('.cv-sidebar'), rootMargin: '160px 0px',
+    });
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <button type="button" ref={ref} className={`cv-thumb${active ? ' active' : ''}`} aria-label={`Page ${number}`} aria-current={active ? 'page' : undefined} onClick={() => onSelect(number)}>
+      <span className="cv-thumb-canvas" style={{ width, aspectRatio: ratio }} aria-hidden="true">
+        {(visible || active) && <Page pageNumber={number} width={width} devicePixelRatio={1} renderTextLayer={false} renderAnnotationLayer={false} loading="" />}
+      </span>
+      <span className="cv-thumb-num" aria-hidden="true">{number}</span>
+    </button>
+  );
+}
+
+export default function CatalogueViewer({ card, cards, onClose, onSwitch, appearance }: CatalogueViewerProps) {
+  const editorial = appearance === 'editorial';
+  const desktop = useSyncExternalStore(subscribeToWidth, canShowThumbnails, () => true);
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+  const contentNode = useRef<HTMLDivElement | null>(null);
   const [numPages, setNumPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [scale, setScale] = useState(1.0);
   const [showSidebar, setShowSidebar] = useState(true);
+  const sidebarVisible = showSidebar && desktop;
   const [showDropdown, setShowDropdown] = useState(false);
-  const [isTransitioning, setIsTransitioning] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(true);
   const [contentWidth, setContentWidth] = useState(700);
   const [contentHeight, setContentHeight] = useState(500);
@@ -38,6 +80,7 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
   const observerRef = useRef<ResizeObserver | null>(null);
 
   const contentRef = useCallback((node: HTMLDivElement | null) => {
+    contentNode.current = node;
     if (observerRef.current) {
       observerRef.current.disconnect();
       observerRef.current = null;
@@ -69,58 +112,38 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
     setScale(1);
     setPdfLoading(true);
     setNumPages(0);
+    setPageRatio(null);
   }, [pdfUrl]);
-
-  // ---- Keyboard shortcuts ----
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
-      
-      if (e.key === 'Escape') { onClose(); return; }
-      if (!numPages) return;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); goToPage(currentPage + 1); }
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); goToPage(currentPage - 1); }
-      if ((e.key === '=' || e.key === '+') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); zoomIn(); }
-      if (e.key === '-' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); zoomOut(); }
-      if (e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
-        else document.exitFullscreen?.();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [currentPage, numPages]);
 
   // ---- Click outside dropdown ----
   useEffect(() => {
     if (!showDropdown) return;
-    const handleClick = (e: MouseEvent) => {
+    const handleClick = (e: Event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setShowDropdown(false);
       }
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    document.addEventListener('pointerdown', handleClick);
+    document.addEventListener('focusin', handleClick);
+    return () => {
+      document.removeEventListener('pointerdown', handleClick);
+      document.removeEventListener('focusin', handleClick);
+    };
   }, [showDropdown]);
 
   // ---- Scroll active thumbnail into view ----
   useEffect(() => {
     if (!sidebarRef.current) return;
     const activeThumb = sidebarRef.current.querySelector('.cv-thumb.active');
-    activeThumb?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [currentPage]);
+    activeThumb?.scrollIntoView({ block: 'nearest' });
+  }, [sidebarVisible, currentPage, numPages]);
 
   // ---- Navigation ----
   const goToPage = useCallback((page: number) => {
-    if (page < 1 || page > numPages || page === currentPage || isTransitioning) return;
-    setIsTransitioning(true);
-    setTimeout(() => {
-      setCurrentPage(page);
-      setIsTransitioning(false);
-    }, 180);
-  }, [numPages, currentPage, isTransitioning]);
+    if (page < 1 || page > numPages || page === currentPage) return;
+    setCurrentPage(page);
+    contentNode.current?.scrollTo(0, 0);
+  }, [numPages, currentPage]);
 
   const prevPage = useCallback(() => goToPage(currentPage - 1), [goToPage, currentPage]);
   const nextPage = useCallback(() => goToPage(currentPage + 1), [goToPage, currentPage]);
@@ -132,9 +155,9 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
   // ---- Fullscreen & Close ----
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.();
+      viewerRef.current?.requestFullscreen?.().catch(() => {});
     } else {
-      document.exitFullscreen?.();
+      document.exitFullscreen?.().catch(() => {});
     }
   }, []);
 
@@ -145,6 +168,29 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
     onClose();
   }, [onClose]);
 
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (showDropdown) {
+          setShowDropdown(false);
+          triggerRef.current?.focus();
+        } else if (document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => {});
+        } else handleClose();
+        return;
+      }
+      if ((event.target instanceof HTMLElement && event.target.matches('input, textarea')) || showDropdown || !numPages) return;
+      if (event.key === 'ArrowRight' || (event.key === 'ArrowDown' && scale <= 1)) { event.preventDefault(); nextPage(); }
+      if (event.key === 'ArrowLeft' || (event.key === 'ArrowUp' && scale <= 1)) { event.preventDefault(); prevPage(); }
+      if (event.key === '+' || event.key === '=') { event.preventDefault(); zoomIn(); }
+      if (event.key === '-') { event.preventDefault(); zoomOut(); }
+      if (event.key.toLowerCase() === 'f' && !event.ctrlKey && !event.metaKey) toggleFullscreen();
+    }
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [handleClose, nextPage, numPages, prevPage, scale, showDropdown, toggleFullscreen, zoomIn, zoomOut]);
+
   // ---- Touch swipe ----
   const onTouchStart = useCallback((e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
@@ -152,16 +198,16 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
 
   const onTouchEnd = useCallback((e: React.TouchEvent) => {
     const diff = touchStartX.current - e.changedTouches[0].clientX;
-    if (Math.abs(diff) > 60) {
+    if (scale <= 1 && Math.abs(diff) > 60) {
       if (diff > 0) nextPage();
       else prevPage();
     }
-  }, [nextPage, prevPage]);
+  }, [nextPage, prevPage, scale]);
 
   // ---- Pinch to Zoom (Trackpad) ----
   useEffect(() => {
     const handleWheel = (e: WheelEvent) => {
-      if (e.ctrlKey) {
+      if (e.ctrlKey && e.target instanceof Node && contentNode.current?.contains(e.target)) {
         e.preventDefault(); // Prevent default browser zoom
         // Use a slightly higher sensitivity for Windows trackpads which often report smaller deltaYs
         const zoomSensitivity = 0.01;
@@ -180,22 +226,14 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
     setPdfLoading(false);
   }, []);
 
-  const onPageLoadSuccess = useCallback((page: any) => {
-    try {
-      const viewport = page.getViewport({ scale: 1 });
-      if (viewport.width && viewport.height) {
-        setPageRatio(viewport.width / viewport.height);
-      }
-    } catch (e) {
-      if (page.originalWidth && page.originalHeight) {
-        setPageRatio(page.originalWidth / page.originalHeight);
-      }
-    }
+  const onPageLoadSuccess = useCallback((page: LoadedPage) => {
+    const viewport = page.getViewport({ scale: 1 });
+    if (viewport.width && viewport.height) setPageRatio(viewport.width / viewport.height);
   }, []);
 
   // ---- Calculate optimal page width ----
   const pageWidth = useMemo(() => {
-    const PADDING = 0; // Absolute zero padding to maximize space
+    const PADDING = 0; // The size observed above excludes CSS padding.
     if (!pageRatio) {
       const base = contentWidth - PADDING;
       return Math.max(base, 200);
@@ -233,37 +271,28 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
     e.stopPropagation();
     if (c.ctaLink === '#') return; // coming soon
     setShowDropdown(false);
+    triggerRef.current?.focus();
     onSwitch(c);
   }, [onSwitch]);
 
-  // ---- Memoized Heavy PDF Components ----
-  const sidebarContent = useMemo(() => {
-    if (!showSidebar || numPages <= 0) return null;
-    return (
-      <aside className="cv-sidebar" ref={sidebarRef}>
-        {Array.from({ length: numPages }, (_, i) => i + 1).map((pg) => (
-          <div
-            key={pg}
-            className={`cv-thumb ${pg === currentPage ? 'active' : ''}`}
-            onClick={() => goToPage(pg)}
-          >
-            <div className="cv-thumb-canvas">
-              <Page
-                pageNumber={pg}
-                width={thumbWidth}
-                renderTextLayer={false}
-                renderAnnotationLayer={false}
-                loading=""
-              />
-            </div>
-            <span className="cv-thumb-num">{pg}</span>
-          </div>
-        ))}
-      </aside>
-    );
-  }, [showSidebar, numPages, currentPage, goToPage, thumbWidth]);
+  const sidebarContent = sidebarVisible && numPages > 0 && (
+    <aside className="cv-sidebar" ref={sidebarRef} aria-label="Page thumbnails">
+      {editorial && <div className="cv-sidebar-heading"><span>Pages</span><button type="button" aria-label="Hide page thumbnails" onClick={() => {
+        setShowSidebar(false);
+        sidebarToggleRef.current?.focus();
+      }}><ChevronsLeft size={17} /></button></div>}
+      {Array.from({ length: numPages }, (_, index) => index + 1).map(number => (
+        <PageThumbnail key={number} number={number} active={number === currentPage} width={editorial ? 132 : thumbWidth} ratio={pageRatio ?? 1.55} onSelect={goToPage} />
+      ))}
+    </aside>
+  );
 
   const mainPagesContent = useMemo(() => {
+    if (editorial) {
+      const width = Math.floor(pageWidth * scale);
+      const pixelRatio = Math.min(window.devicePixelRatio, 1.5, 4096 / width * Math.min(1, pageRatio ?? 1));
+      return currentPage <= numPages && <Page pageNumber={currentPage} width={width} devicePixelRatio={pixelRatio} onLoadSuccess={onPageLoadSuccess} renderTextLayer={false} renderAnnotationLayer={false} loading={<div className="cv-paper-loading" style={{ width, aspectRatio: pageRatio ?? 1.55 }} />} />;
+    }
     return [currentPage - 1, currentPage, currentPage + 1]
       .filter((p) => p >= 1 && p <= numPages)
       .map((pg) => (
@@ -287,41 +316,43 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
           />
         </div>
       ));
-  }, [currentPage, numPages, pageWidth, onPageLoadSuccess]);
+  }, [currentPage, editorial, numPages, pageRatio, pageWidth, onPageLoadSuccess, scale]);
 
   return (
-    <div className="cv-container">
+    <div className={`cv-container${editorial ? ' cv-editorial' : ''}`} ref={viewerRef}>
       {/* Progress bar */}
-      {numPages > 0 && (
+      {!editorial && numPages > 0 && (
         <div className="cv-progress" style={{ width: `${(currentPage / numPages) * 100}%` }} />
       )}
 
       {/* ======== HEADER ======== */}
       <header className="cv-header">
         <div className="cv-header-left" ref={dropdownRef}>
-          <div className="cv-brand-icon">H</div>
-          
-          <button className="cv-cat-trigger" onClick={() => setShowDropdown(!showDropdown)}>
+          {editorial ? <img className="cv-wordmark" src={editorialImage('homelia-wordmark')} alt="Homelia" width="160" height="70" /> : <div className="cv-brand-icon">H</div>}
+          <button type="button" ref={triggerRef} className="cv-cat-trigger" aria-label={`Switch catalogue: ${card.title}`} aria-expanded={showDropdown} onClick={() => setShowDropdown(!showDropdown)}>
             <div className="cv-cat-name-row">
               <h2 className="cv-cat-name">{card.title}</h2>
               <ChevronDown size={14} className={`cv-cat-arrow ${showDropdown ? 'open' : ''}`} />
             </div>
-            <div className="cv-cat-label">CATALOGUE PREVIEW</div>
+            {!editorial && <div className="cv-cat-label">CATALOGUE PREVIEW</div>}
           </button>
 
           {showDropdown && (
             <div className="cv-dropdown">
               <div className="cv-dropdown-header">
-                <span>All Catalogues</span>
-                <span className="cv-dropdown-count">{cards.length}</span>
+                <span>{editorial ? 'Switch catalogue' : 'All Catalogues'}</span>
+                {!editorial && <span className="cv-dropdown-count">{cards.length}</span>}
               </div>
               <div className="cv-dropdown-list">
                 {cards.map((c) => (
                   <button
                     key={c.id}
+                    type="button"
                     className={`cv-dropdown-item ${c.id === card.id ? 'active' : ''}`}
+                    aria-current={c.id === card.id ? 'true' : undefined}
                     onClick={(e) => handleSwitch(e, c)}
                   >
+                    {editorial && <img className="cv-catalogue-cover" src={c.previewCover || c.thumbnail} alt="" width="44" height="46" />}
                     <div>
                       <span className={`cv-dropdown-item-name ${c.ctaLink === '#' ? 'dim' : ''}`}>
                         {c.title}
@@ -339,6 +370,7 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
           )}
         </div>
 
+        <div className="cv-controls">
         <div className="cv-sep" />
 
         <div className="cv-nav-group">
@@ -348,6 +380,8 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
           <span className="cv-page-info">
             <input
               type="text"
+              inputMode="numeric"
+              aria-label="Page number"
               value={pdfLoading ? '–' : pageInput}
               onChange={(e) => setPageInput(e.target.value.replace(/[^0-9]/g, ''))}
               onBlur={() => setPageInput(currentPage.toString())}
@@ -363,7 +397,7 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
               className="cv-inline-input"
               style={{ width: `${Math.max(1, pageInput.length)}ch` }}
             />
-            <span className="cv-slash">/</span>
+            <span className="cv-slash">{editorial ? 'of' : '/'}</span>
             <span>{pdfLoading ? '–' : numPages}</span>
           </span>
           <button className="cv-btn" onClick={nextPage} disabled={currentPage >= numPages || pdfLoading} aria-label="Next page">
@@ -380,6 +414,8 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
           <span className="cv-zoom-label">
             <input
               type="text"
+              inputMode="numeric"
+              aria-label="Zoom percent"
               value={zoomInput}
               onChange={(e) => setZoomInput(e.target.value.replace(/[^0-9]/g, ''))}
               onBlur={() => setZoomInput(Math.round(scale * 100).toString())}
@@ -405,11 +441,21 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
           </button>
         </div>
 
+        {editorial && <div className="cv-view-group">
+          <button type="button" className="cv-btn" aria-label="Fit page" title="Fit page" disabled={pdfLoading} onClick={() => {
+            setScale(1);
+            contentNode.current?.scrollTo(0, 0);
+          }}><Maximize size={17} /></button>
+          {document.fullscreenEnabled && <button type="button" className="cv-btn" aria-label="Fullscreen" title="Fullscreen" onClick={toggleFullscreen}><Maximize2 size={17} /></button>}
+        </div>}
+        </div>
         <div className="cv-header-right">
           <button
+            ref={sidebarToggleRef}
             className={`cv-sidebar-toggle ${showSidebar ? 'active' : ''}`}
             onClick={() => setShowSidebar(!showSidebar)}
-            aria-label="Toggle sidebar"
+            aria-label="Toggle page thumbnails"
+            aria-pressed={sidebarVisible}
           >
             {showSidebar ? <PanelLeftClose size={16} /> : <PanelLeft size={16} />}
           </button>
@@ -417,9 +463,9 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
           <div className="cv-sep" />
 
           {!isComingSoon && (
-            <a href={pdfUrl} download className="cv-download-btn">
+            <a href={pdfUrl} download className="cv-download-btn" aria-label="Download PDF">
               <Download size={14} />
-              <span>DOWNLOAD PDF</span>
+              <span>{editorial ? 'Download PDF' : 'DOWNLOAD PDF'}</span>
             </a>
           )}
 
@@ -441,7 +487,7 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
           <Document
             file={pdfUrl}
             onLoadSuccess={onDocumentLoadSuccess}
-            loading=""
+            loading={<div className="cv-loading-container" role="status" aria-label="Loading catalogue"><div className="cv-loading-skeleton" /></div>}
             className="cv-document-wrapper"
             error={
               <div className="cv-coming-soon">
@@ -466,16 +512,7 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
                   <div className="cv-loading-skeleton" />
                 </div>
               ) : (
-                <div 
-                  className={`cv-page-wrapper ${isTransitioning ? 'transitioning' : ''}`} 
-                  style={{ 
-                    position: 'relative',
-                    transform: `scale(${scale})`,
-                    transformOrigin: 'center center',
-                    transition: isTransitioning ? 'transform 0.2s ease-out' : 'none',
-                    willChange: 'transform'
-                  }}
-                >
+                <div className="cv-page-wrapper" style={editorial ? undefined : { position: 'relative', transform: `scale(${scale})`, transformOrigin: 'center center' }}>
                   {mainPagesContent}
                 </div>
               )}
@@ -485,7 +522,7 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
       </div>
 
       {/* ======== FOOTER ======== */}
-      <footer className="cv-footer">
+      {!editorial && <footer className="cv-footer">
         <span className="cv-footer-label">{card.title} · Homelia</span>
         <span className="cv-footer-desc">{card.description}</span>
 
@@ -510,7 +547,7 @@ export default function CatalogueViewer({ card, cards, onClose, onSwitch }: Cata
         <button className="cv-fullscreen-btn" onClick={toggleFullscreen} title="Fullscreen">
           <Maximize2 size={14} />
         </button>
-      </footer>
+      </footer>}
     </div>
   );
 }

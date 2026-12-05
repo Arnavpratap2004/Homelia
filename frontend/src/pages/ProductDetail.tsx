@@ -1,418 +1,89 @@
-import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import {
-    Minus,
-    Plus,
-    ShoppingCart,
-    FileText,
-    Palette,
-    Download,
-    Check,
-    Heart,
-    Truck,
-    Shield,
-    Package,
-    ChevronRight,
-    Sparkles,
-    Maximize2,
-    Layers,
-    Droplets
-} from 'lucide-react';
-import { getProductById, formatPricePerSheet, products } from '../data/products';
-import ProductCard from '../components/ProductCard';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowRight, Check, Heart, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { productsApi } from '../api';
+import { ProductImage } from '../components/ProductCard';
 import { useCart } from '../context/CartContext';
-import { useAuth } from '../context/AuthContext';
+import { useSaved } from '../context/SavedContext';
+import { formatPrice, getProductById, type Product } from '../data/products';
+import { canOrder, cartEntry, quoteFor, storefrontProduct } from '../data/storefront';
 import './ProductDetail.css';
 
-const ProductDetail = () => {
-    const { id } = useParams<{ id: string }>();
-    const navigate = useNavigate();
-
-    // Scroll to top when ID changes
-    useEffect(() => {
-        window.scrollTo(0, 0);
-    }, [id]);
-
-    const product = getProductById(id || '');
-    const [quantity, setQuantity] = useState(product?.moq || 10);
-    const [selectedColor, setSelectedColor] = useState(0);
-    const [activeTab, setActiveTab] = useState('specs');
-    const [addedToCart, setAddedToCart] = useState(false);
+function ProductView({ product }: { product: Product }) {
+    const [requestedQuantity, setQuantity] = useState<number>();
     const { addToCart } = useCart();
-    const { isAuthenticated } = useAuth();
-
-    if (!product) {
-        return (
-            <div className="product-not-found">
-                <div className="container">
-                    <h1>Product Not Found</h1>
-                    <p>The product you're looking for doesn't exist.</p>
-                    <Link to="/catalog" className="btn btn-primary">
-                        Browse Catalog
-                    </Link>
-                </div>
-            </div>
-        );
-    }
-
-    const handleAddToCart = () => {
-        if (!isAuthenticated) {
-            navigate('/login');
-            return;
-        }
-
-        addToCart({
-            productId: product.id,
-            name: product.name,
-            price: product.price || 0,
-            quantity: quantity,
-            color: product.colors[selectedColor],
-            sku: product.sku
-        });
-
-        setAddedToCart(true);
-        setTimeout(() => setAddedToCart(false), 3000);
-    };
-
-    const relatedProducts = products
-        .filter(p => p.id !== product.id && (p.category === product.category || p.brand === product.brand))
-        .slice(0, 4);
-
-    const incrementQuantity = () => setQuantity(q => q + 1);
-    const decrementQuantity = () => setQuantity(q => Math.max(product.moq, q - 1));
-
-    // Calculate dynamic background color for hero mood
-    const heroMoodColor = product.colors[selectedColor] || '#f3f4f6';
+    const { saved, toggleSaved } = useSaved();
+    const [added, setAdded] = useState(false);
+    const quantity = Math.max(product.moq, requestedQuantity ?? product.moq);
+    const isSaved = saved.some(item => item.id === product.id);
+    const brand = product.brand === 'durian' ? 'Durian Laminates' : 'Rockstar Laminates';
+    const specs = Object.entries({
+        Finish: product.finish,
+        Thickness: product.thickness,
+        'Sheet size': product.sheetSize ? `${product.sheetSize} ft` : '',
+        ...product.technicalSpecs,
+    }).filter(([, value]) => Boolean(value));
 
     return (
-        <div className="product-detail-page">
-            {/* Ambient Background */}
-            <div className="ambient-hero-bg" style={{
-                background: `radial-gradient(circle at 70% 30%, ${heroMoodColor}20 0%, transparent 60%)`
-            }}></div>
-
-            {/* Breadcrumb */}
-            <div className="product-breadcrumb">
-                <div className="container">
-                    <Link to="/">Home</Link>
-                    <ChevronRight size={14} />
-                    <Link to="/catalog">Catalog</Link>
-                    <ChevronRight size={14} />
-                    <Link to={`/catalog?brand=${product.brand}`}>
-                        {product.brand === 'durian' ? 'Durian' : 'Rockstar'}
-                    </Link>
-                    <ChevronRight size={14} />
-                    <span>{product.name}</span>
-                </div>
-            </div>
-
-            {/* Immersive Hero Section */}
-            <section className="product-hero section">
-                <div className="container">
-                    <div className="product-grid">
-                        {/* Interactive Gallery */}
-                        <div className="product-gallery">
-                            <div
-                                className="main-image-frame"
-                                style={{ boxShadow: `0 20px 40px -10px ${heroMoodColor}40` }}
-                            >
-                                <div
-                                    className="main-image-texture"
-                                    style={{ background: product.colors[selectedColor] }}
-                                >
-                                    <div className="texture-overlay"></div>
-
-                                    <div className="image-badges">
-                                        {product.bestseller && (
-                                            <span className="badge badge-accent">
-                                                <Sparkles size={12} fill="currentColor" />
-                                                Bestseller
-                                            </span>
-                                        )}
-                                        {product.featured && (
-                                            <span className="badge badge-primary">Featured Collection</span>
-                                        )}
-                                    </div>
-
-                                    <button className="expand-btn">
-                                        <Maximize2 size={18} />
-                                    </button>
-                                </div>
+        <div className="store-product store-wrap">
+            <nav className="store-product-crumb" aria-label="Breadcrumb"><Link to="/">Home</Link><span aria-hidden="true">/</span><Link to="/catalog">Laminates</Link><span aria-hidden="true">/</span><span>{product.name}</span></nav>
+            <section className="store-product-grid" aria-labelledby="store-product-name">
+                <div className="store-product-photo" style={{ background: product.colors[0] }}><ProductImage product={product} />{product.bestseller && <span className="pc-badge">Bestseller</span>}</div>
+                <div className="store-product-copy">
+                    <div className="store-product-brand"><Link to={`/brands/${product.brand}`}>{brand}</Link><button className="store-product-save" type="button" aria-pressed={isSaved} aria-label={`Save ${product.name}`} onClick={() => toggleSaved(product)}><Heart size={21} fill={isSaved ? 'currentColor' : 'none'} /></button></div>
+                    <h1 id="store-product-name">{product.name}</h1>
+                    <p className="store-product-meta">{[product.texture, product.sku].filter(Boolean).join(' · ')}</p>
+                    {product.description && <p className="store-product-description">{product.description}</p>}
+                    <p className="store-product-price">{formatPrice(product.price)}{product.price !== null && <small> / sheet, excl. GST</small>}</p>
+                    {canOrder(product) ? (
+                        <>
+                            <div className="store-product-quantity">
+                                <div><button type="button" aria-label="Decrease quantity" disabled={quantity <= product.moq} onClick={() => setQuantity(quantity - 1)}><Minus size={17} /></button><output aria-label="Sheet quantity">{quantity}</output><button type="button" aria-label="Increase quantity" onClick={() => setQuantity(quantity + 1)}><Plus size={17} /></button></div>
+                                <span>Minimum {product.moq} sheets</span>
                             </div>
-
-                            <div className="gallery-thumbnails">
-                                {product.colors.map((color, idx) => (
-                                    <button
-                                        key={idx}
-                                        className={`thumbnail-btn ${selectedColor === idx ? 'active' : ''}`}
-                                        onClick={() => setSelectedColor(idx)}
-                                    >
-                                        <div
-                                            className="thumbnail-color"
-                                            style={{ background: color }}
-                                        ></div>
-                                    </button>
-                                ))}
+                            <div className="store-product-actions">
+                                <button type="button" className="btn btn-primary" onClick={() => { addToCart(cartEntry(product, quantity)); setAdded(true); }}><ShoppingBag size={17} /> Add to cart</button>
+                                {added && <Link to="/cart" className="editorial-link"><Check size={17} /> View cart</Link>}
                             </div>
-                        </div>
-
-                        {/* Product Narrative */}
-                        <div className="product-narrative">
-                            <div className="narrative-header">
-                                <div className="brand-pill" style={{
-                                    color: product.brand === 'durian' ? '#2563EB' : '#DC2626',
-                                    background: product.brand === 'durian' ? '#EFF6FF' : '#FEF2F2',
-                                    borderColor: product.brand === 'durian' ? '#BFDBFE' : '#FECACA'
-                                }}>
-                                    {product.brand === 'durian' ? 'Durian Laminates' : 'Rockstar Surfaces'}
-                                </div>
-                                <h1 className="product-title">{product.name}</h1>
-                                <div className="product-subtitle">
-                                    <span className="finish-name">{product.texture} Finish</span>
-                                    <span className="separator">•</span>
-                                    <span className="sku-code">SKU: {product.sku}</span>
-                                </div>
-                            </div>
-
-                            <div className="product-story">
-                                <p className="story-text">{product.description}</p>
-
-                                {product.emotionTags && (
-                                    <div className="emotion-chips">
-                                        {product.emotionTags.map(tag => (
-                                            <span key={tag} className="emotion-chip">
-                                                {tag}
-                                            </span>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="product-highlights">
-                                <div className="highlight-item">
-                                    <div className="highlight-icon">
-                                        <Layers size={20} />
-                                    </div>
-                                    <div className="highlight-text">
-                                        <span className="label">Thickness</span>
-                                        <span className="value">{product.thickness}</span>
-                                    </div>
-                                </div>
-                                <div className="highlight-item">
-                                    <div className="highlight-icon">
-                                        <Maximize2 size={20} />
-                                    </div>
-                                    <div className="highlight-text">
-                                        <span className="label">Size</span>
-                                        <span className="value">{product.sheetSize} ft</span>
-                                    </div>
-                                </div>
-                                <div className="highlight-item">
-                                    <div className="highlight-icon">
-                                        <Droplets size={20} />
-                                    </div>
-                                    <div className="highlight-text">
-                                        <span className="label">Finish</span>
-                                        <span className="value capitalize">{product.finish}</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="purchase-action-card">
-                                <div className="price-row">
-                                    <div className="price-info">
-                                        <span className="current-price">{formatPricePerSheet(product.price)}</span>
-                                        {product.price && <span className="price-sub">excl. GST</span>}
-                                    </div>
-                                    {!product.price && (
-                                        <span className="contact-for-price">Contact for Bulk Pricing</span>
-                                    )}
-                                </div>
-
-                                <div className="quantity-row">
-                                    <div className="qty-selector">
-                                        <button
-                                            onClick={decrementQuantity}
-                                            disabled={quantity <= product.moq}
-                                        >
-                                            <Minus size={16} />
-                                        </button>
-                                        <input
-                                            type="text"
-                                            value={quantity}
-                                            readOnly
-                                        />
-                                        <button onClick={incrementQuantity}>
-                                            <Plus size={16} />
-                                        </button>
-                                    </div>
-                                    <span className="moq-label">Min. Order: {product.moq} sheets</span>
-                                </div>
-
-                                <div className="action-row">
-                                    <button
-                                        className={`btn-add-cart ${addedToCart ? 'added' : ''}`}
-                                        onClick={handleAddToCart}
-                                    >
-                                        {addedToCart ? (
-                                            <>
-                                                <Check size={20} />
-                                                <span>Added to Cart</span>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <ShoppingCart size={20} />
-                                                <span>Add to Cart</span>
-                                            </>
-                                        )}
-                                    </button>
-                                    <Link to="/request-quote" className="btn-quote">
-                                        <FileText size={20} />
-                                    </Link>
-                                    <button className="btn-wishlist">
-                                        <Heart size={20} />
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="trust-badges-row">
-                                <div className="badge-item">
-                                    <Truck size={16} />
-                                    <span>Pan-India Delivery</span>
-                                </div>
-                                <div className="badge-item">
-                                    <Shield size={16} />
-                                    <span>Genuine Product</span>
-                                </div>
-                                <div className="badge-item">
-                                    <Package size={16} />
-                                    <span>Bulk Discount Available</span>
-                                </div>
-                            </div>
-                        </div>
+                            <span className="sr-only" role="status">{added ? `${product.name} added to cart.` : ''}</span>
+                        </>
+                    ) : <p className="store-product-availability">{product.inStock ? 'Ask our team for pricing for your project.' : 'Contact us to check availability.'}</p>}
+                    <div className="store-product-actions">
+                        <Link to={quoteFor(product)} className="editorial-link">Request a quote <ArrowRight size={18} /></Link>
+                        <Link to={`/sample-order?product=${encodeURIComponent(product.id)}`} className="editorial-link">Request a sample <ArrowRight size={18} /></Link>
                     </div>
                 </div>
             </section>
-
-            {/* "Ideal For" Visualization Section */}
-            {product.usageHints && product.usageHints.length > 0 && (
-                <section className="ideal-for-section section">
-                    <div className="container">
-                        <div className="section-header centered">
-                            <h2>Perfect For Your Space</h2>
-                            <p>Bring your vision to life in these environments</p>
-                        </div>
-                        <div className="usage-grid">
-                            {product.usageHints.map((hint, index) => (
-                                <div key={index} className="usage-card">
-                                    <div className="usage-icon-placeholder" style={{ background: `${heroMoodColor}20`, color: product.colors[0] }}>
-                                        <Sparkles size={24} />
-                                    </div>
-                                    <h3>{hint}</h3>
-                                    <p>Enhance your {hint.toLowerCase()} with the {product.emotionTags?.[0]?.toLowerCase() || 'premium'} feel of {product.name}.</p>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </section>
-            )}
-
-            {/* Technical Tabs */}
-            <section className="tech-specs-section section">
-                <div className="container">
-                    <div className="tabs-wrapper">
-                        <div className="tabs-header">
-                            <button
-                                className={`tab-trigger ${activeTab === 'specs' ? 'active' : ''}`}
-                                onClick={() => setActiveTab('specs')}
-                            >
-                                Technical Specifications
-                            </button>
-                            <button
-                                className={`tab-trigger ${activeTab === 'downloads' ? 'active' : ''}`}
-                                onClick={() => setActiveTab('downloads')}
-                            >
-                                Downloads & Docs
-                            </button>
-                            <button
-                                className={`tab-trigger ${activeTab === 'applications' ? 'active' : ''}`}
-                                onClick={() => setActiveTab('applications')}
-                            >
-                                Applications
-                            </button>
-                        </div>
-
-                        <div className="tab-content">
-                            {activeTab === 'specs' && (
-                                <div className="specs-grid">
-                                    {Object.entries(product.technicalSpecs).map(([key, value]) => (
-                                        <div key={key} className="spec-card">
-                                            <span className="spec-key">{key}</span>
-                                            <span className="spec-val">{value}</span>
-                                        </div>
-                                    ))}
-                                    <div className="spec-card">
-                                        <span className="spec-key">HSN Code</span>
-                                        <span className="spec-val">{product.hsnCode}</span>
-                                    </div>
-                                </div>
-                            )}
-
-                            {activeTab === 'downloads' && (
-                                <div className="downloads-list">
-                                    <a href="#" className="file-download-card">
-                                        <div className="file-icon">
-                                            <FileText size={24} />
-                                        </div>
-                                        <div className="file-info">
-                                            <h4>Product Datasheet</h4>
-                                            <span>PDF • 2.4 MB</span>
-                                        </div>
-                                        <Download size={20} className="download-action" />
-                                    </a>
-                                    <a href="#" className="file-download-card">
-                                        <div className="file-icon">
-                                            <Palette size={24} />
-                                        </div>
-                                        <div className="file-info">
-                                            <h4>Full Catalog</h4>
-                                            <span>PDF • 15.0 MB</span>
-                                        </div>
-                                        <Download size={20} className="download-action" />
-                                    </a>
-                                </div>
-                            )}
-
-                            {activeTab === 'applications' && (
-                                <div className="applications-cloud">
-                                    {product.applications.map((app, idx) => (
-                                        <span key={idx} className="app-tag-large">
-                                            {app.replace('-', ' ')}
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Related Products */}
-            <section className="related-products-section section">
-                <div className="container">
-                    <div className="section-header">
-                        <h2>You May Also Like</h2>
-                        <p>Curated selections matching your style</p>
-                    </div>
-                    <div className="products-grid">
-                        {relatedProducts.map((prod) => (
-                            <ProductCard key={prod.id} product={prod} />
-                        ))}
-                    </div>
-                </div>
+            <section className="store-product-details" aria-labelledby="store-product-details-title">
+                <div><h2 id="store-product-details-title">Finish &amp; specifications</h2><dl>{specs.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></div>
+                <div><h2>For your space</h2>{product.applications.length > 0 && <p>{product.applications.map(application => application.replace(/-/g, ' ')).join(' · ')}</p>}
+                    <p>See more designs and finishes in the brand catalogues.</p><Link to={`/brands/${product.brand}`} className="editorial-link">Explore {brand} <ArrowRight size={18} /></Link></div>
             </section>
         </div>
     );
-};
+}
 
-export default ProductDetail;
+function ProductLoader({ id }: { id: string }) {
+    const [product, setProduct] = useState(() => getProductById(id));
+    const { saved } = useSaved();
+    const [loading, setLoading] = useState(true);
+    const display = product || saved.find(item => item.id === id);
+
+    useEffect(() => {
+        let cancelled = false;
+        productsApi.getById(id).then(response => {
+            const live = storefrontProduct(response.data);
+            if (!cancelled && response.success && live) setProduct(live);
+        }).catch(() => { /* Seed items remain viewable without the API. */ })
+            .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+    }, [id]);
+
+    if (display) return <ProductView product={display} />;
+    return <div className="store-product-empty store-wrap"><h1>{loading ? 'Loading laminate…' : 'Laminate not found'}</h1><Link to="/catalog" className="editorial-link">Browse laminates <ArrowRight size={18} /></Link></div>;
+}
+
+export default function ProductDetail() {
+    const { id = '' } = useParams<{ id: string }>();
+    return <ProductLoader key={id} id={id} />;
+}

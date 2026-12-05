@@ -1,654 +1,315 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react';
 import { Link } from 'react-router-dom';
-import {
-    Send,
-    Building2,
-    User,
-    Phone,
-    Mail,
-    MapPin,
-    Package,
-    CheckCircle2,
-    ChevronRight,
-    TrendingUp,
-    Truck,
-    Shield,
-    Users,
-    FileText,
-    Percent,
-    Loader2,
-    AlertCircle
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Mail, MapPin, Phone } from 'lucide-react';
+import { sendInquiry } from '../api/inquiries';
 import { brands, categories } from '../data/products';
 import './BulkOrder.css';
 
-// Web3Forms API Key
-const WEB3FORMS_ACCESS_KEY = 'c8572849-db61-4485-be8b-0c9eb45913c4';
+const salesPhone = '+91 98352 68202';
+const salesTel = 'tel:+919835268202';
+const salesEmail = 'prabhatkumarbxr@gmail.com';
+const tradeBenefits = [
+    ['Volume pricing', 'Rates tailored to your sheet quantity.'],
+    ['Pan-India delivery', 'Free shipping on orders above ₹50,000.'],
+    ['Dedicated support', 'A personal account manager.'],
+    ['GST invoices', 'Itemised billing for your business.'],
+];
+const brandOptions = [
+    { value: '', label: 'No preference' },
+    ...brands.map(brand => ({ value: brand.id, label: brand.name.replace(' Laminates', '') })),
+];
+const categoryOptions = categories.map(category => ({
+    value: category.id,
+    label: category.name.replace(' Laminates', '').replace('Retardant', 'retardant').replace('Bacterial', 'bacterial'),
+}));
+const frequencies = [
+    { value: 'one-time', label: 'One-time order' }, { value: 'monthly', label: 'Monthly' },
+    { value: 'quarterly', label: 'Quarterly' }, { value: 'project-based', label: 'Project-based' },
+];
+const businessTypes = [
+    { value: 'interior-designer', label: 'Interior designer' }, { value: 'architect', label: 'Architect' },
+    { value: 'contractor', label: 'Contractor / builder' }, { value: 'dealer', label: 'Dealer / distributor' },
+    { value: 'furniture-manufacturer', label: 'Furniture manufacturer' }, { value: 'modular-kitchen', label: 'Modular kitchen company' },
+    { value: 'corporate', label: 'Corporate / office fit-outs' }, { value: 'other', label: 'Other' },
+];
+const regions = [
+    'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh',
+    'Chhattisgarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana',
+    'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep',
+    'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry',
+    'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
+].map(label => ({ value: label, label }));
+const volumes = [
+    { value: '100-500', label: '100–500 sheets' }, { value: '500-1000', label: '500–1,000 sheets' },
+    { value: '1000-5000', label: '1,000–5,000 sheets' }, { value: '5000+', label: '5,000+ sheets' },
+];
+const referrals = [
+    { value: 'google', label: 'Google search' }, { value: 'referral', label: 'Referral' },
+    { value: 'social-media', label: 'Social media' }, { value: 'trade-fair', label: 'Trade fair / exhibition' },
+    { value: 'existing-customer', label: 'Existing customer' }, { value: 'other', label: 'Other' },
+];
+const initialDetails = {
+    preferredBrand: '', productCategories: [] as string[], estimatedVolume: '', frequency: 'one-time', specialRequirements: '',
+    companyName: '', businessType: '', contactPerson: '', designation: '', email: '', phone: '', city: '', state: '',
+    gstin: '', address: '', pincode: '', annualVolume: '', howDidYouHear: '',
+};
+type TextField = Exclude<keyof typeof initialDetails, 'productCategories'>;
+type Option = { value: string; label: string };
+type Stage = 'order' | 'business' | 'sent';
+const images = '/editorial/bulk';
 
-interface BulkOrderFormData {
-    // Business Details
-    companyName: string;
-    gstin: string;
-    businessType: string;
-    annualVolume: string;
-    // Contact Details
-    contactPerson: string;
-    designation: string;
-    email: string;
-    phone: string;
-    alternatePhone: string;
-    // Address
-    address: string;
-    city: string;
-    state: string;
-    pincode: string;
-    // Requirements
-    preferredBrand: string;
-    productCategories: string[];
-    estimatedVolume: string;
-    frequency: string;
-    // Additional
-    specialRequirements: string;
-    howDidYouHear: string;
-}
-
-const BulkOrder = () => {
-    const [formData, setFormData] = useState<BulkOrderFormData>({
-        companyName: '',
-        gstin: '',
-        businessType: '',
-        annualVolume: '',
-        contactPerson: '',
-        designation: '',
-        email: '',
-        phone: '',
-        alternatePhone: '',
-        address: '',
-        city: '',
-        state: '',
-        pincode: '',
-        preferredBrand: '',
-        productCategories: [],
-        estimatedVolume: '',
-        frequency: '',
-        specialRequirements: '',
-        howDidYouHear: ''
-    });
-    const [submitted, setSubmitted] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
-    const [referenceId, setReferenceId] = useState('');
+function BulkOrder() {
+    const [details, setDetails] = useState(initialDetails);
+    const [stage, setStage] = useState<Stage>('order');
+    const [sending, setSending] = useState(false);
+    const [reference, setReference] = useState('');
     const [error, setError] = useState('');
+    const heading = useRef<HTMLHeadingElement>(null);
+    const moveFocus = useRef(false);
+    const brand = brandOptions.find(option => option.value === details.preferredBrand)?.label || 'No preference';
+    const category = categoryOptions.filter(option => details.productCategories.includes(option.value)).map(option => option.label).join(', ');
+    const frequency = frequencies.find(option => option.value === details.frequency)?.label || '';
+    const quantity = details.estimatedVolume ? `${new Intl.NumberFormat('en-IN').format(Number(details.estimatedVolume))} ${Number(details.estimatedVolume) === 1 ? 'sheet' : 'sheets'}` : 'To be discussed';
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
-    };
+    useLayoutEffect(() => {
+        if (!moveFocus.current) return;
+        moveFocus.current = false;
+        heading.current?.focus({ preventScroll: true });
+        heading.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }, [stage]);
 
-    const handleCategoryChange = (categoryId: string) => {
-        setFormData(prev => ({
-            ...prev,
-            productCategories: prev.productCategories.includes(categoryId)
-                ? prev.productCategories.filter(id => id !== categoryId)
-                : [...prev.productCategories, categoryId]
-        }));
-    };
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setIsLoading(true);
+    function showStage(next: Stage) {
+        moveFocus.current = true;
         setError('');
+        setStage(next);
+    }
 
+    function update(name: TextField, value: string) {
+        setDetails(previous => ({ ...previous, [name]: value }));
+    }
+
+    function setCategory(value: string, checked: boolean) {
+        setDetails(previous => ({
+            ...previous,
+            productCategories: checked ? [...previous.productCategories, value] : previous.productCategories.filter(item => item !== value),
+        }));
+    }
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (stage === 'order') { showStage('business'); return; }
+        if (stage !== 'business' || sending) return;
+        setSending(true);
+        setError('');
+        const code = `BULK-${Date.now().toString().slice(-8)}`;
         try {
-            const response = await fetch('https://api.web3forms.com/submit', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({
-                    access_key: WEB3FORMS_ACCESS_KEY,
-                    from_name: 'Homelia Bulk Order',
-                    subject: `🔥 Bulk Order Inquiry - ${formData.companyName} (${formData.businessType})`,
-                    // Business Info
-                    company_name: formData.companyName,
-                    gstin: formData.gstin || 'Not provided',
-                    business_type: formData.businessType,
-                    annual_volume: formData.annualVolume || 'Not specified',
-                    // Contact
-                    contact_person: formData.contactPerson,
-                    designation: formData.designation || 'Not specified',
-                    email: formData.email,
-                    phone: formData.phone,
-                    alternate_phone: formData.alternatePhone || 'Not provided',
-                    // Address
-                    address: formData.address || 'Not provided',
-                    city: formData.city,
-                    state: formData.state,
-                    pincode: formData.pincode || 'Not provided',
-                    // Requirements
-                    preferred_brand: formData.preferredBrand || 'No preference',
-                    product_categories: formData.productCategories.join(', ') || 'Not specified',
-                    estimated_volume: formData.estimatedVolume || 'To be discussed',
-                    order_frequency: formData.frequency || 'Not specified',
-                    // Additional
-                    special_requirements: formData.specialRequirements || 'None',
-                    how_did_you_hear: formData.howDidYouHear || 'Not specified',
-                    // Settings
-                    botcheck: false,
-                    replyto: formData.email
-                })
+            await sendInquiry({
+                subject: `Bulk order enquiry – ${details.companyName.trim()}`,
+                reference_id: code,
+                company_name: details.companyName.trim(), business_type: details.businessType,
+                contact_person: details.contactPerson.trim(), designation: details.designation.trim(),
+                email: details.email.trim(), phone: details.phone.trim(), replyto: details.email.trim(),
+                city: details.city.trim(), state: details.state,
+                gstin: details.gstin.trim(), address: details.address.trim(), pincode: details.pincode.trim(),
+                annual_volume: details.annualVolume, how_did_you_hear: details.howDidYouHear,
+                preferred_brand: details.preferredBrand || 'No preference', product_categories: details.productCategories.join(', ') || 'Not specified',
+                estimated_volume: details.estimatedVolume || 'To be discussed', order_frequency: details.frequency,
+                special_requirements: details.specialRequirements.trim(),
             });
-
-            const result = await response.json();
-
-            if (result.success) {
-                const newRefId = `BULK-${Date.now().toString().slice(-8)}`;
-                setReferenceId(newRefId);
-                setSubmitted(true);
-            } else {
-                throw new Error(result.message || 'Failed to submit inquiry');
-            }
-        } catch (err) {
-            console.error('Bulk order submission error:', err);
-            setError('Failed to submit your inquiry. Please try again or contact us directly.');
+            setReference(code);
+            showStage('sent');
+        } catch {
+            setError('We couldn’t send your enquiry. Your details are still here. Try again or call our sales team.');
         } finally {
-            setIsLoading(false);
+            setSending(false);
         }
-    };
+    }
 
-    if (submitted) {
+    function input(name: TextField, label: string, props: InputHTMLAttributes<HTMLInputElement> = {}) {
         return (
-            <div className="bulk-success-page">
-                <div className="container">
-                    <div className="success-card card">
-                        <div className="success-icon">
-                            <CheckCircle2 size={64} />
-                        </div>
-                        <h1>Bulk Order Inquiry Received!</h1>
-                        <p>Thank you for your interest in bulk ordering. Our dedicated B2B team will analyze your requirements and contact you within 24-48 hours with a customized proposal.</p>
-                        <div className="success-details">
-                            <div className="detail-item">
-                                <span>Reference ID:</span>
-                                <strong>{referenceId}</strong>
-                            </div>
-                            <div className="detail-item">
-                                <span>Expected Response:</span>
-                                <strong>24-48 business hours</strong>
-                            </div>
-                            <div className="detail-item">
-                                <span>What's Next:</span>
-                                <strong>Personalized quote + Account Manager assigned</strong>
-                            </div>
-                        </div>
-                        <div className="success-actions">
-                            <Link to="/" className="btn btn-primary">Return to Home</Link>
-                            <Link to="/catalog" className="btn btn-outline">Browse Products</Link>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <label className="bo-field">
+                <span>{label}{props.required && ' *'}</span>
+                <input {...props} name={name} value={details[name]} onChange={event => update(name, event.target.value)} />
+            </label>
+        );
+    }
+
+    function select(name: TextField, label: string, options: Option[], placeholder?: string, required = false) {
+        return (
+            <label className="bo-field">
+                <span>{label}{required && ' *'}</span>
+                <select name={name} value={details[name]} onChange={event => update(name, event.target.value)} required={required}>
+                    {placeholder && <option value="">{placeholder}</option>}
+                    {options.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
+                </select>
+            </label>
         );
     }
 
     return (
-        <div className="bulk-order-page">
-            {/* Hero Section */}
-            <section className="bulk-hero">
-                <div className="container">
-                    <div className="breadcrumb">
-                        <Link to="/">Home</Link>
-                        <ChevronRight size={14} />
-                        <span>Bulk Orders</span>
-                    </div>
-                    <div className="hero-content">
-                        <h1><span className="text-accent">Bulk Orders & B2B Partnerships</span></h1>
-                        <p>Special pricing for architects, interior designers, contractors, and dealers. Get volume discounts on premium laminates.</p>
-                    </div>
-                </div>
-            </section>
-
-            {/* Benefits Section */}
-            <section className="bulk-benefits">
-                <div className="container">
-                    <div className="benefits-grid">
-                        <div className="benefit-card">
-                            <div className="benefit-icon">
-                                <Percent size={28} />
-                            </div>
-                            <h3>Competitive Pricing</h3>
-                            <p>Special bulk rates tailored to your order volume. Request a quote for the best prices.</p>
-                        </div>
-                        <div className="benefit-card">
-                            <div className="benefit-icon">
-                                <Truck size={28} />
-                            </div>
-                            <h3>Pan-India Delivery</h3>
-                            <p>Free shipping on orders above ₹50,000. Reliable logistics partners for safe delivery.</p>
-                        </div>
-                        <div className="benefit-card">
-                            <div className="benefit-icon">
-                                <Users size={28} />
-                            </div>
-                            <h3>Dedicated Support</h3>
-                            <p>Personal account manager for all your queries. Priority customer support.</p>
-                        </div>
-                        <div className="benefit-card">
-                            <div className="benefit-icon">
-                                <Shield size={28} />
-                            </div>
-                            <h3>GST Compliant</h3>
-                            <p>Proper tax invoicing with GST compliance. Easy input tax credit for your business.</p>
+        <div className="bo-page">
+            <div className="bo-opening">
+                <section className="bo-hero" aria-labelledby="bulk-title">
+                    <div className="bo-hero-copy">
+                        <nav className="bo-crumb" aria-label="Breadcrumb">
+                            <Link to="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">Bulk orders</span>
+                        </nav>
+                        <h1 id="bulk-title">Bulk orders &amp; <em>trade partnerships</em></h1>
+                        <p>Volume pricing on Durian and Rockstar laminates for architects, designers, contractors and dealers.</p>
+                        <div className="bo-actions">
+                            <a href="#bulk-enquiry" className="bo-button">Start bulk enquiry <ArrowRight size={19} /></a>
+                            <a href="#bulk-sales" className="bo-text-link">Talk to sales</a>
                         </div>
                     </div>
-                </div>
-            </section>
+                    <div className="bo-hero-media"><img src={`${images}/trade-studio.webp`} width="923" height="730" alt="Two trade professionals comparing a walnut laminate sheet with project drawings" decoding="async" /></div>
+                </section>
+                <section className="bo-benefits" aria-label="Trade benefits">
+                    <ul className="store-wrap">
+                        {tradeBenefits.map(([title, description]) => <li key={title}><h2>{title}</h2><p>{description}</p></li>)}
+                    </ul>
+                </section>
+            </div>
 
-            {/* Main Form Section */}
-            <section className="bulk-form-section">
-                <div className="container">
-                    <div className="bulk-layout">
-                        {/* Form */}
-                        <div className="form-container card">
-                            <form onSubmit={handleSubmit} className="bulk-form">
-                                <div className="form-header">
-                                    <h2>Bulk Order Inquiry</h2>
-                                    <p>Fill in your details and we'll create a customized proposal for you</p>
-                                </div>
-
-                                {error && (
-                                    <div className="form-error">
-                                        <AlertCircle size={18} />
-                                        <span>{error}</span>
-                                    </div>
-                                )}
-
-                                {/* Business Details */}
-                                <div className="form-section">
-                                    <h3><Building2 size={18} /> Business Information</h3>
-                                    <div className="form-grid">
-                                        <div className="input-group">
-                                            <label className="input-label">Company / Firm Name *</label>
-                                            <input
-                                                type="text"
-                                                name="companyName"
-                                                className="input"
-                                                placeholder="Your company name"
-                                                value={formData.companyName}
-                                                onChange={handleChange}
-                                                required
-                                            />
-                                        </div>
-                                        <div className="input-group">
-                                            <label className="input-label">GSTIN</label>
-                                            <input
-                                                type="text"
-                                                name="gstin"
-                                                className="input"
-                                                placeholder="e.g., 27AABCU9603R1ZM"
-                                                value={formData.gstin}
-                                                onChange={handleChange}
-                                            />
-                                        </div>
-                                        <div className="input-group">
-                                            <label className="input-label">Business Type *</label>
-                                            <select
-                                                name="businessType"
-                                                className="input select"
-                                                value={formData.businessType}
-                                                onChange={handleChange}
-                                                required
-                                            >
-                                                <option value="">Select business type</option>
-                                                <option value="interior-designer">Interior Designer</option>
-                                                <option value="architect">Architect</option>
-                                                <option value="contractor">Contractor / Builder</option>
-                                                <option value="dealer">Dealer / Distributor</option>
-                                                <option value="furniture-manufacturer">Furniture Manufacturer</option>
-                                                <option value="modular-kitchen">Modular Kitchen Company</option>
-                                                <option value="corporate">Corporate / Office Fitouts</option>
-                                                <option value="other">Other</option>
-                                            </select>
-                                        </div>
-                                        <div className="input-group">
-                                            <label className="input-label">Annual Laminate Volume</label>
-                                            <select
-                                                name="annualVolume"
-                                                className="input select"
-                                                value={formData.annualVolume}
-                                                onChange={handleChange}
-                                            >
-                                                <option value="">Select annual volume</option>
-                                                <option value="100-500">100 - 500 sheets</option>
-                                                <option value="500-1000">500 - 1,000 sheets</option>
-                                                <option value="1000-5000">1,000 - 5,000 sheets</option>
-                                                <option value="5000+">5,000+ sheets</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Contact Details */}
-                                <div className="form-section">
-                                    <h3><User size={18} /> Contact Person</h3>
-                                    <div className="form-grid">
-                                        <div className="input-group">
-                                            <label className="input-label">Name *</label>
-                                            <input
-                                                type="text"
-                                                name="contactPerson"
-                                                className="input"
-                                                placeholder="Your full name"
-                                                value={formData.contactPerson}
-                                                onChange={handleChange}
-                                                required
-                                            />
-                                        </div>
-                                        <div className="input-group">
-                                            <label className="input-label">Designation</label>
-                                            <input
-                                                type="text"
-                                                name="designation"
-                                                className="input"
-                                                placeholder="e.g., Owner, Purchase Manager"
-                                                value={formData.designation}
-                                                onChange={handleChange}
-                                            />
-                                        </div>
-                                        <div className="input-group">
-                                            <label className="input-label">Email *</label>
-                                            <input
-                                                type="email"
-                                                name="email"
-                                                className="input"
-                                                placeholder="your@email.com"
-                                                value={formData.email}
-                                                onChange={handleChange}
-                                                required
-                                            />
-                                        </div>
-                                        <div className="input-group">
-                                            <label className="input-label">Phone *</label>
-                                            <input
-                                                type="tel"
-                                                name="phone"
-                                                className="input"
-                                                placeholder="+91 98765 43210"
-                                                value={formData.phone}
-                                                onChange={handleChange}
-                                                required
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Address */}
-                                <div className="form-section">
-                                    <h3><MapPin size={18} /> Business Address</h3>
-                                    <div className="form-grid">
-                                        <div className="input-group full-width">
-                                            <label className="input-label">Address</label>
-                                            <input
-                                                type="text"
-                                                name="address"
-                                                className="input"
-                                                placeholder="Street address, Building name"
-                                                value={formData.address}
-                                                onChange={handleChange}
-                                            />
-                                        </div>
-                                        <div className="input-group">
-                                            <label className="input-label">City *</label>
-                                            <input
-                                                type="text"
-                                                name="city"
-                                                className="input"
-                                                placeholder="Mumbai"
-                                                value={formData.city}
-                                                onChange={handleChange}
-                                                required
-                                            />
-                                        </div>
-                                        <div className="input-group">
-                                            <label className="input-label">State *</label>
-                                            <select
-                                                name="state"
-                                                className="input select"
-                                                value={formData.state}
-                                                onChange={handleChange}
-                                                required
-                                            >
-                                                <option value="">Select state</option>
-                                                <option value="Andhra Pradesh">Andhra Pradesh</option>
-                                                <option value="Bihar">Bihar</option>
-                                                <option value="Delhi">Delhi</option>
-                                                <option value="Gujarat">Gujarat</option>
-                                                <option value="Haryana">Haryana</option>
-                                                <option value="Karnataka">Karnataka</option>
-                                                <option value="Kerala">Kerala</option>
-                                                <option value="Madhya Pradesh">Madhya Pradesh</option>
-                                                <option value="Maharashtra">Maharashtra</option>
-                                                <option value="Punjab">Punjab</option>
-                                                <option value="Rajasthan">Rajasthan</option>
-                                                <option value="Tamil Nadu">Tamil Nadu</option>
-                                                <option value="Telangana">Telangana</option>
-                                                <option value="Uttar Pradesh">Uttar Pradesh</option>
-                                                <option value="West Bengal">West Bengal</option>
-                                                <option value="Other">Other</option>
-                                            </select>
-                                        </div>
-                                        <div className="input-group">
-                                            <label className="input-label">Pincode</label>
-                                            <input
-                                                type="text"
-                                                name="pincode"
-                                                className="input"
-                                                placeholder="400001"
-                                                value={formData.pincode}
-                                                onChange={handleChange}
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Product Requirements */}
-                                <div className="form-section">
-                                    <h3><Package size={18} /> Product Requirements</h3>
-                                    <div className="form-grid">
-                                        <div className="input-group">
-                                            <label className="input-label">Preferred Brand</label>
-                                            <select
-                                                name="preferredBrand"
-                                                className="input select"
-                                                value={formData.preferredBrand}
-                                                onChange={handleChange}
-                                            >
-                                                <option value="">No preference</option>
-                                                <option value="durian">Durian Laminates</option>
-                                                <option value="rockstar">Rockstar Laminates</option>
-                                                <option value="both">Both Brands</option>
-                                            </select>
-                                        </div>
-                                        <div className="input-group">
-                                            <label className="input-label">Order Frequency</label>
-                                            <select
-                                                name="frequency"
-                                                className="input select"
-                                                value={formData.frequency}
-                                                onChange={handleChange}
-                                            >
-                                                <option value="">Select frequency</option>
-                                                <option value="one-time">One-time order</option>
-                                                <option value="monthly">Monthly</option>
-                                                <option value="quarterly">Quarterly</option>
-                                                <option value="project-based">Project-based</option>
-                                            </select>
-                                        </div>
-                                        <div className="input-group full-width">
-                                            <label className="input-label">Product Categories of Interest</label>
-                                            <div className="checkbox-grid">
-                                                {categories.map(cat => (
-                                                    <label key={cat.id} className="checkbox-item">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={formData.productCategories.includes(cat.id)}
-                                                            onChange={() => handleCategoryChange(cat.id)}
-                                                        />
-                                                        <span>{cat.name}</span>
+            <section className="bo-enquiry" aria-labelledby="bulk-enquiry">
+                <div className="bo-main">
+                    <h2 id="bulk-enquiry" ref={heading} tabIndex={-1}>{stage === 'sent' ? 'Bulk enquiry sent' : 'Bulk order enquiry'}</h2>
+                    {stage === 'sent' ? (
+                        <div className="bo-confirmed" role="status">
+                            <CheckCircle2 size={33} strokeWidth={1.45} aria-hidden="true" />
+                            <p>Thank you for sending your project details. Our trade team aims to follow up within 24–48 business hours.</p>
+                            <p>Your enquiry reference: <strong>{reference}</strong></p>
+                            <Link to="/catalog" className="bo-button">Browse laminates <ArrowRight size={19} /></Link>
+                        </div>
+                    ) : (
+                        <>
+                            <ol className="bo-progress" aria-label="Enquiry progress">
+                                <li aria-current={stage === 'order' ? 'step' : undefined}>
+                                    {stage === 'order' ? <span><b>1</b>Order details</span> : (
+                                        <button type="button" disabled={sending} onClick={() => showStage('order')}><b><Check size={17} aria-hidden="true" /></b>Order details<span className="sr-only">, completed</span></button>
+                                    )}
+                                </li>
+                                <li aria-current={stage === 'business' ? 'step' : undefined}><span><b>2</b>Business &amp; contact</span></li>
+                            </ol>
+                            <form className="bo-form" onSubmit={handleSubmit} aria-busy={sending}>
+                                {stage === 'order' ? (
+                                    <div className="bo-fields" key="order">
+                                        <fieldset>
+                                            <legend>Preferred brand</legend>
+                                            <div className="bo-options bo-brand-options">
+                                                {brandOptions.map(({ value, label }) => (
+                                                    <label className="bo-option" key={value}>
+                                                        <input type="radio" name="preferredBrand" value={value} checked={details.preferredBrand === value} onChange={() => update('preferredBrand', value)} />
+                                                        <span className="bo-choice-icon" aria-hidden="true"><Check size={14} /></span>{label}
                                                     </label>
                                                 ))}
                                             </div>
+                                        </fieldset>
+                                        <fieldset>
+                                            <legend>Product categories</legend>
+                                            <div className="bo-options">
+                                                {categoryOptions.map(({ value, label }) => (
+                                                    <label className="bo-option" key={value}>
+                                                        <input type="checkbox" name="productCategories" value={value} checked={details.productCategories.includes(value)} onChange={event => setCategory(value, event.target.checked)} />
+                                                        <span className="bo-choice-icon" aria-hidden="true"><Check size={13} /></span>{label}
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </fieldset>
+                                        <div className="bo-field-grid">
+                                            <div className="bo-field">
+                                                <label htmlFor="bulk-quantity">Estimated sheets per order</label>
+                                                <div className="bo-quantity">
+                                                    <input id="bulk-quantity" type="number" min="1" step="1" inputMode="numeric" name="estimatedVolume" placeholder="e.g., 200" value={details.estimatedVolume} onChange={event => update('estimatedVolume', event.target.value)} />
+                                                    <span aria-hidden="true">sheets</span>
+                                                </div>
+                                            </div>
+                                            {select('frequency', 'Order frequency', frequencies)}
                                         </div>
-                                        <div className="input-group">
-                                            <label className="input-label">Estimated Volume (sheets per order)</label>
-                                            <input
-                                                type="text"
-                                                name="estimatedVolume"
-                                                className="input"
-                                                placeholder="e.g., 200"
-                                                value={formData.estimatedVolume}
-                                                onChange={handleChange}
-                                            />
+                                        <label className="bo-field">
+                                            <span>Project notes</span>
+                                            <textarea name="specialRequirements" rows={3} placeholder="Finish codes, sizes, delivery needs or payment terms" value={details.specialRequirements} onChange={event => update('specialRequirements', event.target.value)} />
+                                        </label>
+                                        <div className="bo-actions"><button type="submit" className="bo-button">Continue to business details <ArrowRight size={19} /></button></div>
+                                    </div>
+                                ) : (
+                                    <div className="bo-fields bo-business" key="business">
+                                        <p className="bo-required">* Required</p>
+                                        <div className="bo-field-grid">
+                                            {input('companyName', 'Company / firm name', { placeholder: 'Your company name', autoComplete: 'organization', required: true })}
+                                            {select('businessType', 'Business type', businessTypes, 'Select business type', true)}
+                                            {input('contactPerson', 'Full name', { placeholder: 'Your full name', autoComplete: 'name', required: true })}
+                                            {input('designation', 'Designation', { placeholder: 'e.g., Owner, Purchase Manager', autoComplete: 'organization-title' })}
+                                            {input('email', 'Email', { type: 'email', placeholder: 'your@email.com', autoComplete: 'email', required: true })}
+                                            {input('phone', 'Phone', { type: 'tel', placeholder: '+91 98765 43210', autoComplete: 'tel', required: true })}
+                                        </div>
+                                        <fieldset>
+                                            <legend>Business address</legend>
+                                            <div className="bo-field-grid">
+                                                {input('city', 'City', { placeholder: 'e.g., Mumbai', autoComplete: 'address-level2', required: true })}
+                                                {select('state', 'State', regions, 'Select state or union territory', true)}
+                                            </div>
+                                        </fieldset>
+                                        <details className="bo-extra">
+                                            <summary><span>Additional business details<small>GSTIN, street address, PIN code, annual volume and referral source</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
+                                            <div className="bo-field-grid">
+                                                {input('gstin', 'GSTIN', { placeholder: 'e.g., 27AABCU9603R1ZM' })}
+                                                {input('address', 'Street address', { placeholder: 'Building and street', autoComplete: 'street-address' })}
+                                                {input('pincode', 'PIN code', { placeholder: 'e.g., 800001', autoComplete: 'postal-code', inputMode: 'numeric', maxLength: 6 })}
+                                                {select('annualVolume', 'Annual volume', volumes, 'Select annual volume')}
+                                                {select('howDidYouHear', 'How did you hear about us?', referrals, 'Select a source')}
+                                            </div>
+                                        </details>
+                                        {error && <p className="bo-error" role="alert"><AlertCircle size={19} /> {error}</p>}
+                                        <div className="bo-actions bo-submit">
+                                            <button type="button" className="bo-text-link" onClick={() => showStage('order')} disabled={sending}><ArrowLeft size={19} /> Back</button>
+                                            <button type="submit" className="bo-button" disabled={sending}>{sending ? 'Sending enquiry…' : 'Send bulk enquiry'} {!sending && <ArrowRight size={19} />}</button>
                                         </div>
                                     </div>
-                                </div>
-
-                                {/* Additional Info */}
-                                <div className="form-section">
-                                    <h3><FileText size={18} /> Additional Information</h3>
-                                    <div className="form-grid">
-                                        <div className="input-group full-width">
-                                            <label className="input-label">Special Requirements or Notes</label>
-                                            <textarea
-                                                name="specialRequirements"
-                                                className="input textarea"
-                                                placeholder="Any specific requirements, preferred finishes, custom sizes, credit terms needed, etc."
-                                                value={formData.specialRequirements}
-                                                onChange={handleChange}
-                                                rows={4}
-                                            />
-                                        </div>
-                                        <div className="input-group">
-                                            <label className="input-label">How did you hear about us?</label>
-                                            <select
-                                                name="howDidYouHear"
-                                                className="input select"
-                                                value={formData.howDidYouHear}
-                                                onChange={handleChange}
-                                            >
-                                                <option value="">Select option</option>
-                                                <option value="google">Google Search</option>
-                                                <option value="referral">Referral</option>
-                                                <option value="social-media">Social Media</option>
-                                                <option value="trade-fair">Trade Fair / Exhibition</option>
-                                                <option value="existing-customer">Existing Customer</option>
-                                                <option value="other">Other</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <button
-                                    type="submit"
-                                    className="btn btn-primary btn-lg submit-btn"
-                                    disabled={isLoading}
-                                >
-                                    {isLoading ? (
-                                        <>
-                                            <Loader2 size={20} className="spin" />
-                                            Processing...
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Send size={20} />
-                                            Submit Bulk Order Inquiry
-                                        </>
-                                    )}
-                                </button>
+                                )}
                             </form>
-                        </div>
-
-                        {/* Sidebar */}
-                        <aside className="bulk-sidebar">
-                            <div className="sidebar-card card">
-                                <h3>Why Order in Bulk?</h3>
-                                <div className="bulk-benefits-list">
-                                    <div className="bulk-benefit-item">
-                                        <CheckCircle2 size={16} />
-                                        <span>Best-in-market wholesale prices</span>
-                                    </div>
-                                    <div className="bulk-benefit-item">
-                                        <CheckCircle2 size={16} />
-                                        <span>Prices tailored to your volume</span>
-                                    </div>
-                                    <div className="bulk-benefit-item">
-                                        <CheckCircle2 size={16} />
-                                        <span>Flexible payment terms available</span>
-                                    </div>
-                                    <div className="bulk-benefit-item">
-                                        <CheckCircle2 size={16} />
-                                        <span>Priority stock availability</span>
-                                    </div>
-                                    <div className="bulk-benefit-item">
-                                        <CheckCircle2 size={16} />
-                                        <span>Dedicated account manager</span>
-                                    </div>
-                                </div>
-                                <p className="tier-note">Contact us for a personalized quote based on your requirements</p>
-                            </div>
-
-                            <div className="sidebar-card card">
-                                <h3>Our Brands</h3>
-                                <div className="brand-list">
-                                    {brands.map(brand => (
-                                        <Link
-                                            key={brand.id}
-                                            to={`/brands/${brand.id}`}
-                                            className="brand-item"
-                                        >
-                                            <div className="brand-logo-small" style={{ background: '#0a0a0a' }}>
-                                                <img src={brand.logo} alt={brand.name} />
-                                            </div>
-                                            <div className="brand-info">
-                                                <strong>{brand.name}</strong>
-                                                <span>{brand.tagline}</span>
-                                            </div>
-                                        </Link>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div className="sidebar-card card">
-                                <h3>Contact Sales Team</h3>
-                                <div className="contact-info">
-                                    <a href="tel:+919835268202" className="contact-item">
-                                        <Phone size={18} />
-                                        <span>+91 98352 68202</span>
-                                    </a>
-                                    <a href="mailto:prabhatkumarbxr@gmail.com" className="contact-item">
-                                        <Mail size={18} />
-                                        <span>prabhatkumarbxr@gmail.com</span>
-                                    </a>
-                                    <div className="contact-item">
-                                        <MapPin size={18} />
-                                        <span>Near RPS More, Patna, Bihar</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="sidebar-card card highlight">
-                                <TrendingUp size={24} />
-                                <h3>Become a Dealer</h3>
-                                <p>Interested in becoming an authorized dealer? We offer exclusive territories and attractive margins.</p>
-                                <Link to="/contact" className="btn btn-outline btn-sm">
-                                    Learn More
-                                </Link>
-                            </div>
-                        </aside>
-                    </div>
+                        </>
+                    )}
                 </div>
+
+                <aside className="bo-sidebar" aria-labelledby="bulk-side-title">
+                    <img src={`${images}/laminate-samples.webp`} width="490" height="375" alt="Layered walnut, oak, burgundy and stone laminate samples" loading="lazy" decoding="async" />
+                    <div className="bo-side-copy">
+                        <h3 id="bulk-side-title">{stage === 'order' ? 'Trade support' : 'Your enquiry'}</h3>
+                        {stage === 'order' ? (
+                            <ul className="bo-support-list"><li>Pricing based on order volume</li><li>Ask about flexible payment terms</li><li>Priority stock availability</li></ul>
+                        ) : (
+                            <>
+                                <dl className="bo-summary">
+                                    <div><dt>Brand</dt><dd>{brand}</dd></div>
+                                    <div><dt>Category</dt><dd>{category || 'Not specified'}</dd></div>
+                                    <div><dt>Quantity</dt><dd>{quantity}</dd></div>
+                                    <div><dt>Frequency</dt><dd>{frequency}</dd></div>
+                                </dl>
+                                {stage === 'business' && <button type="button" className="bo-text-link" onClick={() => showStage('order')} disabled={sending}>Edit order details</button>}
+                            </>
+                        )}
+                        <div className="bo-sales">
+                            <h3 id="bulk-sales" tabIndex={-1}><em>Talk to sales</em></h3>
+                            <address>
+                                <a href={salesTel}><Phone size={19} /> {salesPhone}</a>
+                                <a href={`mailto:${salesEmail}`}><Mail size={19} /> {salesEmail}</a>
+                                <a href="https://maps.google.com/?q=RPS+More+Patna+Bihar" target="_blank" rel="noopener noreferrer"><MapPin size={20} /> Near RPS More, Patna, Bihar</a>
+                            </address>
+                        </div>
+                    </div>
+                </aside>
+            </section>
+
+            <section className="bo-dealer" aria-labelledby="bulk-dealer-title">
+                <div className="bo-dealer-copy">
+                    <h2 id="bulk-dealer-title">Become a dealer.</h2>
+                    <p>Talk to our trade team about territories, margins and stocking Durian and Rockstar laminates.</p>
+                    <Link to="/contact?topic=dealer" className="bo-button">Explore dealer partnerships <ArrowRight size={19} /></Link>
+                </div>
+                <img src={`${images}/dealer-showroom.webp`} width="854" height="481" alt="A laminate showroom with woodgrain and stone finish displays" loading="lazy" decoding="async" />
             </section>
         </div>
     );
-};
+}
 
 export default BulkOrder;

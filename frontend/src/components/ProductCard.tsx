@@ -1,111 +1,71 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, ShoppingCart } from 'lucide-react';
+import { ArrowRight, Check, Heart, ShoppingBag } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { Product, formatPricePerSheet } from '../data/products';
+import { useSaved } from '../context/SavedContext';
+import { formatPrice, type Product } from '../data/products';
+import { canOrder, cartEntry, quoteFor } from '../data/storefront';
 import './ProductCard.css';
 
-interface ProductCardProps {
-    product: Product;
-    viewMode?: 'grid' | 'list';
+export function ProductImage({ product, className, src = product.images[0], eager = false }: {
+    product: Product; className?: string; src?: string; eager?: boolean;
+}) {
+    const [failedSrc, setFailedSrc] = useState<string>();
+    if (!src || src === failedSrc || src.startsWith('/images/products/')) return null;
+    return <img className={className} src={src} alt={`${product.name} laminate finish`} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailedSrc(src)} />;
 }
 
-const ProductCard = ({ product, viewMode = 'grid' }: ProductCardProps) => {
-    const { addToCart } = useCart();
+const ProductCard = ({ product, viewMode = 'grid', presentation, imageSrc, eagerImage }: {
+    product: Product; viewMode?: 'grid' | 'list'; presentation?: 'brand-feature' | 'catalog'; imageSrc?: string; eagerImage?: boolean;
+}) => {
+    const { addToCart, isInCart } = useCart();
+    const { saved, toggleSaved } = useSaved();
+    const isSaved = saved.some(item => item.id === product.id);
+    const inCart = isInCart(product.id);
+    const [announcement, setAnnouncement] = useState('');
+    const productPath = `/product/${product.id}`;
+    const catalog = presentation === 'catalog';
+    const finish = product.finish.charAt(0).toUpperCase() + product.finish.slice(1);
+    const brandFeature = presentation === 'brand-feature';
+    const finishDetails = [product.texture, finish].filter(Boolean).join(' · ');
+    const brandDetails = `${product.brand === 'durian' ? 'Durian' : 'Rockstar'} · ${finishDetails}`;
+    const bagIcon = catalog || brandFeature;
 
-    const handleQuickAdd = (e: React.MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        addToCart({
-            productId: product.id,
-            name: product.name,
-            sku: product.sku,
-            price: product.price ?? 0,
-            color: product.colors[0],
-            image: product.images?.[0] || ''
-        });
-    };
     return (
-        <Link
-            to={`/product/${product.id}`}
-            className={`product-card card ${viewMode}`}
-        >
-            <div className="product-image">
-                <div
-                    className="product-swatch"
-                    style={{ background: product.colors[0] }}
-                >
-                    <div className="product-colors">
-                        {product.colors.map((color, idx) => (
-                            <span
-                                key={idx}
-                                className="color-dot"
-                                style={{ background: color }}
-                            ></span>
-                        ))}
-                    </div>
-                </div>
-
-                {product.bestseller && (
-                    <div className="product-badge bestseller">
-                        <Star size={12} />
-                        Bestseller
-                    </div>
-                )}
-
-                <div className="product-brand-badge" style={{
-                    background: product.brand === 'durian' ? '#2563EB' : '#DC2626'
-                }}>
-                    {product.brand === 'durian' ? 'Durian' : 'Rockstar'}
-                </div>
-
-                {/* Emotion Tags Overlay on Hover */}
-                {product.emotionTags && product.emotionTags.length > 0 && (
-                    <div className="product-emotions">
-                        {product.emotionTags.map(tag => (
-                            <span key={tag} className="emotion-tag">{tag}</span>
-                        ))}
-                    </div>
-                )}
+        <article className={`product-card ${viewMode}${catalog ? ' product-card--catalog' : ''}`}>
+            <div className="pc-media">
+                <Link to={productPath} className="pc-image-link" aria-label={`View ${product.name}`} style={{ background: product.colors[0] }}>
+                    <ProductImage product={product} src={imageSrc} eager={eagerImage} />
+                    {product.bestseller && <span className="pc-badge">Bestseller</span>}
+                </Link>
+                <button className="pc-save" type="button" aria-pressed={isSaved} aria-label={`Save ${product.name}`}
+                    onClick={() => toggleSaved(product)}>
+                    <Heart size={18} strokeWidth={1.5} fill={isSaved ? 'currentColor' : 'none'} />
+                </button>
             </div>
-
-            <div className="product-info">
-                <span className="product-category">{product.texture} • {product.finish}</span>
-                <h3 className="product-name">{product.name}</h3>
-                <p className="product-sku">SKU: {product.sku}</p>
-
-                {viewMode === 'list' && product.description && (
-                    <p className="product-description">{product.description}</p>
-                )}
-
-                {/* Usage Hints */}
-                {viewMode === 'list' && product.usageHints && (
-                    <div className="product-usage-hints">
-                        {product.usageHints.map(hint => (
-                            <span key={hint} className="usage-hint">{hint}</span>
-                        ))}
-                    </div>
-                )}
-
-                {viewMode === 'list' && (
-                    <div className="product-specs">
-                        <span>{product.thickness}</span>
-                        <span>{product.sheetSize} ft</span>
-                    </div>
-                )}
-
-                <div className="product-footer">
-                    <span className="product-price">{formatPricePerSheet(product.price)}</span>
-                    <button 
-                        className="btn btn-primary btn-sm quick-add-btn"
-                        onClick={handleQuickAdd}
-                        title="Quick Add to Cart"
-                    >
-                        <ShoppingCart size={16} />
-                    </button>
-                    <span className="product-moq">MOQ: {product.moq} sheets</span>
+            <div className="pc-info">
+                {!brandFeature && !catalog && <p className="pc-meta">{brandDetails}</p>}
+                <h3><Link to={productPath}>{product.name}</Link></h3>
+                {(brandFeature || catalog) && <p className="pc-meta">{brandFeature ? finishDetails : brandDetails}</p>}
+                <p className="pc-sku">{product.sku}</p>
+                {viewMode === 'list' && product.description && <p className="pc-description">{product.description}</p>}
+                <div className="pc-purchase">
+                    <span className="pc-price">{catalog && product.price === null ? 'Price on request' : formatPrice(product.price)}{product.price !== null && <span> / sheet</span>}</span>
+                    <span className="pc-moq">Min. {product.moq} sheets</span>
+                    {inCart ? (
+                        <Link to="/cart" className="editorial-link pc-order"><Check size={16} /> View cart</Link>
+                    ) : canOrder(product) ? (
+                        <button className="editorial-link pc-order quick-add-btn" type="button" onClick={() => {
+                            addToCart(cartEntry(product));
+                            setAnnouncement(`${product.moq} sheets of ${product.name} added to cart.`);
+                        }}>{bagIcon && <ShoppingBag size={19} aria-hidden="true" />} Add to cart {!bagIcon && <ArrowRight size={17} aria-hidden="true" />}</button>
+                    ) : (
+                        <Link to={quoteFor(product)} className="editorial-link pc-order">Get a quote <ArrowRight size={17} /></Link>
+                    )}
                 </div>
+                <p className="sr-only" role="status">{announcement}</p>
             </div>
-        </Link>
+        </article>
     );
 };
 

@@ -3,14 +3,56 @@
    Design System & Global Styles
    =============================================== */
 
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/fonts/cormorant-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/fonts/cormorant-italic-latin.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 300 600;
+  font-display: swap;
+}
+
 /* ===============================================
    CSS CUSTOM PROPERTIES (Luxury Design Tokens)
    =============================================== */
 :root {
-  /* Primary Colors - Charcoal Black */
-  --color-primary: #2C2C2C;
-  --color-primary-light: #4A4A4A;
-  --color-primary-dark: #1A1A1A;
+  --store-paper: #f7f2eb;
+  --store-linen: #f0e9df;
+  --store-ink: #281b16;
+  --store-dark: #2a1d16;
+  --store-wine: #661d23;
+  --store-gold: #99723d;
+  --store-gold-light: #dcb983;
+  --store-line: #b59870;
+  --store-muted: #6d615a;
+  --store-width: 82rem;
+  --store-gutter: clamp(1rem, 3vw, 2.5rem);
+  --store-header-height: 4rem;
+  --store-title-size: clamp(2rem, 3.2vw, 3rem);
+  --store-section-title-size: clamp(1.75rem, 2.5vw, 2.375rem);
+  --store-section-space: clamp(2.5rem, 4.2vw, 3.75rem);
+  /* Width of the content column inside .store-wrap, for blocks that must line up with it. */
+  --store-content-width: min(100% - 2 * var(--store-gutter), var(--store-width) - 2 * var(--store-gutter));
+
+  /* Primary Colors - Espresso */
+  --color-primary: #332219;
+  --color-primary-light: #583b2a;
+  --color-primary-dark: #261810;
   --color-primary-50: #F5F5F5;
   --color-primary-100: #E8E8E8;
   --color-primary-200: #D1D1D1;
@@ -51,9 +93,9 @@
   --color-gray-900: #1C1917;
 
   /* Background & Surface */
-  --color-bg: #FAF9F7;
-  --color-surface: #FFFFFF;
-  --color-surface-warm: #F7F5F2;
+  --color-bg: var(--store-paper);
+  --color-surface: #fffdf9;
+  --color-surface-warm: var(--store-linen);
   --color-surface-elevated: #FFFFFF;
   --color-overlay: rgba(28, 25, 23, 0.6);
 
@@ -167,10 +209,10 @@
 
 html {
   font-size: 16px;
-  scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  overflow-x: clip;
+  scroll-padding-top: calc(var(--store-header-height) + .625rem);
 }
 
 body {
@@ -181,13 +223,22 @@ body {
   color: var(--color-gray-700);
   background-color: var(--color-bg);
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 #root {
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100%;
   width: 100%;
+}
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.main-content {
+  flex: 1 0 auto;
 }
 
 img,
@@ -245,6 +296,38 @@ h3 {
 h4 {
   font-size: var(--text-xl);
 }
+
+.store-wrap {
+  width: 100%;
+  max-width: var(--store-width);
+  margin-inline: auto;
+  padding-inline: var(--store-gutter);
+}
+
+.editorial-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: 0 0 .16em;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  background: transparent;
+  color: var(--store-wine);
+  font: 600 clamp(1.0625rem, 1.2vw, 1.1875rem)/1.2 var(--font-heading);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.editorial-link:hover { border-bottom-width: 2px; padding-bottom: calc(.16em - 1px); }
+.editorial-link svg { flex: none; }
+.route-loading { padding: 3rem var(--store-gutter); }
+.store-not-found { display: grid; gap: .8rem; justify-items: start; padding-block: clamp(4rem, 8vw, 6rem); }
+.store-not-found h1 { font: 600 var(--store-title-size)/1.05 var(--font-heading); letter-spacing: -.02em; }
+.store-not-found p { max-width: 46ch; color: var(--store-muted); font-size: .9375rem; line-height: 1.6; }
+.store-not-found .store-not-found-code { color: var(--store-wine); font: 600 .75rem/1 var(--font-sans); letter-spacing: .1em; text-transform: uppercase; }
+.store-not-found .editorial-link { margin-top: .5rem; }
+@media (max-width: 560px) { :root { --store-header-height: 3.5rem; } }
 
 /* ===============================================
    TYPOGRAPHY UTILITIES

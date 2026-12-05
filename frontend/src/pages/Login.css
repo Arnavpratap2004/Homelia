@@ -1,1055 +1,194 @@
-/* ===============================================
-   LOGIN/REGISTER PAGE STYLES
-   =============================================== */
+.app--login { --login-trust-height: clamp(4.25rem, 5.1vw, 5rem); }
+.app--login .store-trust { border-top: 1px solid #b29b89; }
+.app--login .store-trust ul { min-height: var(--login-trust-height); padding-block: .65rem; }
 
-.auth-page {
-    min-height: 100vh;
-    background: var(--color-bg);
-}
-
-.auth-container {
+.login-page {
+    --login-accent: #741f25;
+    --login-button: #540f17;
+    --login-line: #cbbbad;
+    --login-muted: #615852;
     display: grid;
-    grid-template-columns: 1fr;
-    min-height: 100vh;
+    grid-template-areas: 'panel' 'photo';
+    background: #f6f1e9;
+    color: var(--store-ink);
 }
-
-@media (min-width: 1024px) {
-    .auth-container {
-        grid-template-columns: 1fr 1fr;
-    }
-}
-
-/* Branding Panel */
-.auth-branding {
-    display: none;
-    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
-    padding: var(--space-12);
-    color: white;
-}
-
-@media (min-width: 1024px) {
-    .auth-branding {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-}
-
-.branding-content {
-    max-width: 400px;
-}
-
-.auth-logo {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    margin-bottom: var(--space-10);
-    color: white;
-}
-
-.auth-logo .logo-icon {
-    width: 48px;
-    height: 48px;
-    background: rgba(255, 255, 255, 0.2);
-    color: white;
-    font-family: var(--font-display);
-    font-size: var(--text-xl);
-    font-weight: var(--font-bold);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-lg);
-}
-
-.auth-logo span {
-    font-family: var(--font-display);
-    font-size: var(--text-2xl);
-    font-weight: var(--font-bold);
-}
-
-.auth-branding h1 {
-    font-size: var(--text-3xl);
-    color: white;
-    margin-bottom: var(--space-4);
-}
-
-.auth-branding p {
-    font-size: var(--text-lg);
-    opacity: 0.9;
-    line-height: var(--leading-relaxed);
-    margin-bottom: var(--space-10);
-}
-
-.branding-features {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-}
-
-.feature-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-}
-
-.feature-check {
-    width: 24px;
-    height: 24px;
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--text-sm);
-}
-
-.feature-item span {
-    font-size: var(--text-base);
-}
-
-/* Form Panel */
-.auth-form-panel {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-8);
-    background: var(--color-white);
-}
-
-.auth-form-container {
-    width: 100%;
-    max-width: 420px;
-}
-
-/* Tabs */
-.auth-tabs {
-    display: flex;
-    gap: var(--space-2);
-    margin-bottom: var(--space-8);
-    background: var(--color-gray-100);
-    padding: var(--space-1);
-    border-radius: var(--radius-lg);
-}
-
-.auth-tab {
-    flex: 1;
-    padding: var(--space-3) var(--space-4);
-    font-size: var(--text-sm);
-    font-weight: var(--font-semibold);
-    color: var(--color-gray-600);
-    background: none;
-    border: none;
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    transition: all var(--transition-fast);
-}
-
-.auth-tab.active {
-    background: white;
-    color: var(--color-gray-900);
-    box-shadow: var(--shadow-sm);
-}
-
-/* Form */
-.auth-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-}
-
-.form-row {
+.login-panel {
+    grid-area: panel;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-4);
-}
-
-.input-with-icon {
-    position: relative;
-    display: flex;
     align-items: center;
+    min-width: 0;
+    padding: clamp(2rem, 4vw, 3.5rem) var(--store-gutter);
 }
-
-.input-with-icon svg:first-child {
-    position: absolute;
-    left: var(--space-4);
-    color: var(--color-gray-400);
-    pointer-events: none;
+.login-content { width: 100%; max-width: 30rem; margin-inline: auto; }
+.login-photo { position: relative; grid-area: photo; min-height: clamp(10rem, 38vw, 19rem); background: #4b2a19; }
+.login-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 74%; }
+.login-content h1 {
+    color: inherit;
+    font: 600 var(--store-title-size)/1.05 var(--font-heading);
+    letter-spacing: -.025em;
 }
+.login-content h1:focus { outline: none; }
+.login-intro { color: var(--login-muted); margin-top: .625rem; font-size: clamp(.9375rem, 1.1vw, 1.0625rem); line-height: 1.5; font-weight: 400; }
+.login-content :is(button, a, input):focus-visible { outline: 2px solid var(--login-accent); outline-offset: 3px; }
+.login-content svg { flex: none; stroke-width: 1.55; }
 
-.input-with-icon .input {
-    padding-left: var(--space-12);
-    padding-right: var(--space-12);
-}
-
-.password-toggle {
-    position: absolute;
-    right: var(--space-3);
-    background: none;
-    border: none;
-    color: var(--color-gray-400);
-    cursor: pointer;
-    padding: var(--space-1);
-}
-
-.password-toggle:hover {
-    color: var(--color-gray-600);
-}
-
-.form-options {
-    display: flex;
-    justify-content: space-between;
+/* Account picker */
+.login-choices { margin-top: clamp(1.25rem, 2vw, 1.75rem); border-top: 1px solid var(--login-line); }
+.login-choices li { border-bottom: 1px solid var(--login-line); }
+.login-choice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-}
-
-.checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-sm);
-    color: var(--color-gray-600);
-    cursor: pointer;
-}
-
-.checkbox-label input {
-    width: 16px;
-    height: 16px;
-    accent-color: var(--color-primary);
-}
-
-.checkbox-label.terms {
-    align-items: flex-start;
-}
-
-.checkbox-label.terms span {
-    line-height: var(--leading-relaxed);
-}
-
-.checkbox-label a {
-    color: var(--color-primary);
-}
-
-.forgot-link {
-    font-size: var(--text-sm);
-    color: var(--color-primary);
-}
-
-.submit-btn {
+    gap: clamp(.875rem, 1.5vw, 1.25rem);
     width: 100%;
-    margin-top: var(--space-2);
-}
-
-/* Divider */
-.auth-divider {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    color: var(--color-gray-400);
-    font-size: var(--text-sm);
-}
-
-.auth-divider::before,
-.auth-divider::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--color-gray-200);
-}
-
-/* Social Buttons */
-.social-buttons {
-    display: flex;
-    gap: var(--space-3);
-}
-
-.social-btn {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-}
-
-.social-btn svg {
-    flex-shrink: 0;
-}
-
-/* Error Message */
-.auth-error {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-error-bg, #FEE2E2);
-    color: var(--color-error, #DC2626);
-    border-radius: var(--radius-md);
-    font-size: var(--text-sm);
-    margin-bottom: var(--space-4);
-}
-
-.auth-error svg {
-    flex-shrink: 0;
-}
-
-/* Loading Spinner */
-.spin {
-    animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-    from {
-        transform: rotate(0deg);
-    }
-
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-.submit-btn:disabled {
-    opacity: 0.7;
-    cursor: not-allowed;
-}
-
-/* Demo Credentials */
-.demo-credentials {
-    margin-top: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-gray-50);
-    border-radius: var(--radius-md);
-    font-size: var(--text-xs);
-    color: var(--color-gray-600);
-    text-align: center;
-}
-
-.demo-credentials p {
-    margin: 0;
-    line-height: 1.6;
-}
-
-/* ===============================================
-   USER TYPE SELECTOR STYLES
-   =============================================== */
-
-.user-type-selection {
-    text-align: center;
-}
-
-.selection-title {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-bold);
-    color: var(--color-gray-900);
-    margin-bottom: var(--space-2);
-}
-
-.selection-subtitle {
-    font-size: var(--text-base);
-    color: var(--color-gray-500);
-    margin-bottom: var(--space-8);
-}
-
-.user-type-selector {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-}
-
-.user-type-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-6);
-    background: var(--color-white);
-    border: 2px solid var(--color-gray-200);
-    border-radius: var(--radius-xl);
+    padding: 1.125rem .5rem 1.125rem .25rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
     cursor: pointer;
-    transition: all var(--transition-normal);
-    text-align: center;
+    transition: background-color 200ms ease;
 }
-
-.user-type-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-lg);
+.login-choice:hover { background: #e9dacf42; }
+.login-choice:hover .login-choice-arrow { transform: translateX(3px); }
+.login-choice-icon {
+    width: clamp(2.75rem, 3.5vw, 3.25rem);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: .25rem;
+    color: var(--login-accent);
+    background: #efe5dd;
 }
-
-.user-type-card .card-icon {
-    width: 64px;
-    height: 64px;
-    border-radius: var(--radius-lg);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all var(--transition-normal);
-}
-
-.user-type-card h3 {
-    font-size: var(--text-lg);
-    font-weight: var(--font-semibold);
-    color: var(--color-gray-900);
-    margin: 0;
-}
-
-.user-type-card p {
-    font-size: var(--text-sm);
-    color: var(--color-gray-500);
-    margin: 0;
-}
-
-/* Admin Card */
-.user-type-card.admin {
-    border-color: rgba(239, 68, 68, 0.3);
-}
-
-.user-type-card.admin:hover {
-    border-color: #EF4444;
-    background: rgba(254, 226, 226, 0.3);
-}
-
-.user-type-card.admin .card-icon {
-    background: rgba(254, 226, 226, 0.8);
-    color: #DC2626;
-}
-
-.user-type-card.admin:hover .card-icon {
-    background: #DC2626;
-    color: white;
-}
-
-/* Dealer Card */
-.user-type-card.dealer {
-    border-color: rgba(139, 92, 246, 0.3);
-}
-
-.user-type-card.dealer:hover {
-    border-color: #8B5CF6;
-    background: rgba(237, 233, 254, 0.3);
-}
-
-.user-type-card.dealer .card-icon {
-    background: rgba(237, 233, 254, 0.8);
-    color: #7C3AED;
-}
-
-.user-type-card.dealer:hover .card-icon {
-    background: #7C3AED;
-    color: white;
-}
-
-/* B2B Card */
-.user-type-card.b2b {
-    border-color: rgba(34, 197, 94, 0.3);
-}
-
-.user-type-card.b2b:hover {
-    border-color: #22C55E;
-    background: rgba(220, 252, 231, 0.3);
-}
-
-.user-type-card.b2b .card-icon {
-    background: rgba(220, 252, 231, 0.8);
-    color: #16A34A;
-}
-
-.user-type-card.b2b:hover .card-icon {
-    background: #16A34A;
-    color: white;
-}
-
-/* Login Header */
-.login-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: var(--space-6);
-}
-
-.back-button {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    font-size: var(--text-sm);
-    font-weight: var(--font-medium);
-    color: var(--color-gray-600);
-    background: none;
-    border: none;
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    transition: all var(--transition-fast);
-}
-
-.back-button:hover {
-    color: var(--color-gray-900);
-    background: var(--color-gray-100);
-}
-
-.portal-badge {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    font-size: var(--text-sm);
-    font-weight: var(--font-semibold);
-    border-radius: var(--radius-full);
-}
-
-.portal-badge.admin {
-    background: rgba(254, 226, 226, 0.8);
-    color: #DC2626;
-}
-
-.portal-badge.dealer {
-    background: rgba(237, 233, 254, 0.8);
-    color: #7C3AED;
-}
-
-.portal-badge.b2b {
-    background: rgba(220, 252, 231, 0.8);
-    color: #16A34A;
-}
-
-/* ===============================================
-   MOBILE RESPONSIVE STYLES
-   =============================================== */
-
-/* Tablet Styles (768px and below) */
-@media (max-width: 768px) {
-    .auth-page {
-        min-height: 100vh;
-        min-height: 100dvh;
-        /* Dynamic viewport height for mobile browsers */
-    }
-
-    .auth-container {
-        grid-template-columns: 1fr;
-        min-height: 100vh;
-        min-height: 100dvh;
-    }
-
-    .auth-branding {
-        display: none;
-    }
-
-    .auth-form-panel {
-        padding: var(--space-6);
-        align-items: flex-start;
-        padding-top: var(--space-10);
-    }
-
-    .auth-form-container {
-        max-width: 100%;
-    }
-
-    /* User Type Selection on Tablet */
-    .selection-title {
-        font-size: var(--text-xl);
-        margin-bottom: var(--space-1);
-    }
-
-    .selection-subtitle {
-        font-size: var(--text-sm);
-        margin-bottom: var(--space-6);
-    }
-
-    .user-type-selector {
-        gap: var(--space-3);
-    }
-
-    .user-type-card {
-        padding: var(--space-5);
-        flex-direction: row;
-        text-align: left;
-        gap: var(--space-4);
-    }
-
-    .user-type-card .card-icon {
-        width: 56px;
-        height: 56px;
-        flex-shrink: 0;
-    }
-
-    .user-type-card h3 {
-        font-size: var(--text-base);
-        margin-bottom: var(--space-1);
-    }
-
-    .user-type-card p {
-        font-size: var(--text-xs);
-    }
-
-    /* Login Header on Tablet */
-    .login-header {
-        flex-wrap: wrap;
-        gap: var(--space-3);
-        margin-bottom: var(--space-5);
-    }
-
-    .back-button {
-        font-size: var(--text-sm);
-        padding: var(--space-2);
-    }
-
-    .portal-badge {
-        font-size: var(--text-xs);
-        padding: var(--space-1-5) var(--space-2-5);
-    }
-
-    /* Auth Tabs on Tablet */
-    .auth-tabs {
-        margin-bottom: var(--space-6);
-    }
-
-    .auth-tab {
-        padding: var(--space-2-5) var(--space-3);
-        font-size: var(--text-sm);
-    }
-
-    /* Form on Tablet */
-    .auth-form {
-        gap: var(--space-4);
-    }
-
-    .form-row {
-        grid-template-columns: 1fr;
-        gap: var(--space-4);
-    }
-
-    .input-group {
-        margin-bottom: 0;
-    }
-
-    .input-label {
-        font-size: var(--text-sm);
-        margin-bottom: var(--space-1-5);
-    }
-
-    .input {
-        font-size: 16px;
-        /* Prevents zoom on iOS */
-        padding: var(--space-3) var(--space-4);
-    }
-
-    .input-with-icon .input {
-        padding-left: var(--space-11);
-        padding-right: var(--space-11);
-    }
-
-    .input-with-icon svg:first-child {
-        left: var(--space-3);
-    }
-
-    .password-toggle {
-        right: var(--space-2);
-    }
-
-    /* Form Options on Tablet */
-    .form-options {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: var(--space-3);
-    }
-
-    .checkbox-label {
-        font-size: var(--text-sm);
-    }
-
-    .forgot-link {
-        font-size: var(--text-sm);
-    }
-
-    /* Submit Button on Tablet */
-    .submit-btn {
-        padding: var(--space-3-5) var(--space-6);
-        font-size: var(--text-base);
-        min-height: 48px;
-        /* Touch-friendly minimum height */
-    }
-
-    /* Demo Credentials on Tablet */
-    .demo-credentials {
-        margin-top: var(--space-5);
-        padding: var(--space-3);
-    }
-
-    /* Auth Error on Tablet */
-    .auth-error {
-        padding: var(--space-2-5) var(--space-3);
-        font-size: var(--text-sm);
-        margin-bottom: var(--space-3);
-    }
-}
-
-/* Mobile Styles (480px and below) */
-@media (max-width: 480px) {
-    .auth-form-panel {
-        padding: var(--space-4);
-        padding-top: var(--space-8);
-    }
-
-    /* User Type Selection on Mobile */
-    .selection-title {
-        font-size: var(--text-lg);
-    }
-
-    .selection-subtitle {
-        font-size: var(--text-xs);
-        margin-bottom: var(--space-5);
-    }
-
-    .user-type-selector {
-        gap: var(--space-2-5);
-    }
-
-    .user-type-card {
-        padding: var(--space-4);
-        gap: var(--space-3);
-        border-radius: var(--radius-lg);
-    }
-
-    .user-type-card .card-icon {
-        width: 48px;
-        height: 48px;
-    }
-
-    .user-type-card .card-icon svg {
-        width: 24px;
-        height: 24px;
-    }
-
-    .user-type-card h3 {
-        font-size: var(--text-sm);
-    }
-
-    .user-type-card p {
-        font-size: 11px;
-        line-height: 1.4;
-    }
-
-    /* Login Header on Mobile */
-    .login-header {
-        margin-bottom: var(--space-4);
-    }
-
-    .back-button {
-        font-size: var(--text-xs);
-        padding: var(--space-1-5);
-        gap: var(--space-1);
-    }
-
-    .back-button svg {
-        width: 16px;
-        height: 16px;
-    }
-
-    .portal-badge {
-        font-size: 11px;
-        padding: var(--space-1) var(--space-2);
-    }
-
-    .portal-badge svg {
-        width: 14px;
-        height: 14px;
-    }
-
-    /* Auth Tabs on Mobile */
-    .auth-tabs {
-        margin-bottom: var(--space-5);
-        padding: 3px;
-    }
-
-    .auth-tab {
-        padding: var(--space-2) var(--space-2-5);
-        font-size: var(--text-xs);
-    }
-
-    /* Form on Mobile */
-    .auth-form {
-        gap: var(--space-3-5);
-    }
-
-    .input-label {
-        font-size: var(--text-xs);
-        margin-bottom: var(--space-1);
-    }
-
-    .input {
-        padding: var(--space-2-5) var(--space-3-5);
-        border-radius: var(--radius-md);
-    }
-
-    .input-with-icon .input {
-        padding-left: var(--space-10);
-        padding-right: var(--space-10);
-    }
-
-    .input-with-icon svg:first-child {
-        width: 16px;
-        height: 16px;
-    }
-
-    .password-toggle svg {
-        width: 16px;
-        height: 16px;
-    }
-
-    /* Checkbox on Mobile */
-    .checkbox-label {
-        font-size: var(--text-xs);
-        gap: var(--space-1-5);
-    }
-
-    .checkbox-label input {
-        width: 14px;
-        height: 14px;
-    }
-}
-
-/* ===============================================
-   MOBILE OPTIMIZATION (Fixes)
-   =============================================== */
-@media (max-width: 639px) {
-
-    /* Stack Portal Cards Vertically & Center Content */
-    .user-type-card {
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        gap: var(--space-3);
-    }
-
-    /* Fix Input Icon Overlap - Increase padding */
-    .input-with-icon .input {
-        padding-left: 3.5rem;
-        /* Ensure enough space for icon */
-    }
-
-    /* Container Spacing */
-    .auth-form-panel {
-        padding-left: var(--space-4);
-        padding-right: var(--space-4);
-    }
-
-    .auth-form-container {
-        padding: 0 var(--space-2);
-    }
-
-    /* Reduce Logo Size if visible */
-    .auth-logo .logo-icon {
-        width: 32px;
-        height: 32px;
-        font-size: var(--text-lg);
-    }
-
-    .auth-logo span {
-        font-size: var(--text-xl);
-    }
-}
-}
-
-.checkbox-label.terms span {
-    line-height: 1.5;
-}
-
-.checkbox-label.terms a {
-    font-weight: var(--font-medium);
-}
-
-/* Submit Button on Mobile */
-.submit-btn {
-    padding: var(--space-3) var(--space-5);
-    font-size: var(--text-sm);
-    border-radius: var(--radius-md);
+.login-choice-icon svg { width: 54%; height: auto; }
+.login-choice-copy { display: grid; gap: .25rem; }
+.login-choice-copy strong { color: #361617; font: 600 clamp(1.25rem, 1.6vw, 1.5rem)/1.1 var(--font-heading); }
+.login-choice-copy span { color: var(--login-muted); font: 400 .875rem/1.45 var(--font-sans); }
+.login-choice-arrow { width: 1.25rem; height: auto; color: var(--login-accent); transition: transform 200ms ease; }
+.login-staff { display: flex; align-items: center; flex-wrap: wrap; gap: .1rem .75rem; padding-left: .25rem; margin-top: clamp(1rem, 1.6vw, 1.5rem); font-size: .875rem; font-weight: 400; }
+.login-staff > svg { width: 1.25rem; height: auto; color: var(--login-accent); }
+
+/* Sign-in and registration */
+.login-text-link {
+    display: inline-flex;
+    width: fit-content;
     min-height: 44px;
+    align-items: center;
+    gap: .5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--login-accent);
+    text-align: left;
+    font-weight: 400;
+    line-height: 1.3;
+    cursor: pointer;
 }
-
-.submit-btn svg {
-    width: 16px;
-    height: 16px;
+.login-text-link span, .login-recovery a { text-decoration: underline; text-underline-offset: .19em; }
+.login-text-link:hover span, .login-recovery a:hover { text-decoration-thickness: 2px; }
+.login-text-link:disabled { opacity: .65; cursor: wait; }
+.login-change { margin-bottom: clamp(.75rem, 1.5vw, 1.25rem); font-size: .875rem; }
+.login-form { display: grid; gap: clamp(1rem, 1.5vw, 1.25rem); margin-top: clamp(1.25rem, 2vw, 1.75rem); }
+.login-form.login-register { gap: 1rem; margin-top: clamp(1.25rem, 1.6vw, 1.5rem); }
+.login-field {
+    display: grid;
+    align-content: start;
+    gap: .5rem;
+    min-width: 0;
+    font: 500 .75rem/1.2 var(--font-sans);
+    letter-spacing: .08em;
+    text-transform: uppercase;
 }
-
-/* Demo Credentials on Mobile */
-.demo-credentials {
-    margin-top: var(--space-4);
-    padding: var(--space-2-5) var(--space-3);
-    border-radius: var(--radius-md);
-    font-size: 10px;
+.login-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.login-field-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; column-gap: .5rem; }
+.login-forgot { min-height: 28px; font: 400 .8125rem/1.2 var(--font-sans); letter-spacing: normal; text-transform: none; }
+.login-field input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    padding: .7rem 1rem;
+    border: 1px solid #a59a90;
+    border-radius: 0;
+    background: transparent;
+    color: var(--store-ink);
+    font: 400 1rem/1.35 var(--font-sans);
+    letter-spacing: normal;
+    text-transform: none;
+    transition: border-color 200ms ease;
 }
-
-.demo-credentials p {
-    line-height: 1.5;
+.login-field input:hover { border-color: #76655a; }
+.login-field input::placeholder { color: #6d625b; opacity: 1; }
+.login-password { position: relative; }
+.login-password input { padding-inline-end: 3rem; }
+.login-password-toggle {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset: 0 .15rem 0 auto;
+    width: 46px;
+    border: 0;
+    border-radius: .3rem;
+    background: transparent;
+    color: var(--store-ink);
+    cursor: pointer;
 }
-
-/* Auth Error on Mobile */
-.auth-error {
-    padding: var(--space-2) var(--space-2-5);
-    font-size: var(--text-xs);
-    border-radius: var(--radius-md);
-    gap: var(--space-2);
+.login-password-toggle:hover { color: var(--login-accent); }
+.login-content .login-password-toggle:focus-visible { outline-offset: -4px; }
+.login-password-toggle svg { width: 1.25rem; height: auto; }
+.login-recovery { padding: .75rem .85rem; color: var(--login-muted); background: #efe5dd; border-radius: 0; font: 400 .875rem/1.5 var(--font-sans); letter-spacing: normal; text-transform: none; }
+.login-recovery a { color: var(--login-accent); }
+.login-submit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+    width: 100%;
+    min-height: 50px;
+    margin-top: .25rem;
+    padding: .75rem 1.5rem;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: var(--login-button);
+    color: #fffaf4;
+    font: 600 .75rem/1.2 var(--font-sans);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 200ms ease;
 }
+.login-submit:hover:not(:disabled) { background: #6c1720; }
+.login-submit:disabled { opacity: .76; cursor: wait; }
+.login-submit svg { width: 1.125rem; height: auto; }
+.login-switch { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .5rem; margin-top: clamp(.75rem, 1.5vw, 1.25rem); font: 400 .875rem/1.4 var(--font-sans); }
+.login-switch .login-text-link { font-weight: 500; }
+.login-loading { display: flex; align-items: center; gap: .65rem; }
 
-.auth-error svg {
-    width: 16px;
-    height: 16px;
+/* Shared with the manual-invoice form. */
+.auth-error { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; background: var(--color-error-bg, #fee2e2); color: var(--color-error, #dc2626); border-radius: var(--radius-md); font-size: var(--text-sm); }
+.auth-error svg { flex: none; }
+.login-error { color: var(--login-accent); background: #f4e6e2; font-weight: 400; }
+.spin { animation: spin 1s linear infinite; }
+.login-spinner { animation: login-spin 1s linear infinite; }
+@keyframes login-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .login-spinner { animation: none; } }
+
+@media (min-width: 801px) {
+    .login-page {
+        grid-template-columns: minmax(0, 50.7fr) minmax(0, 49.3fr);
+        grid-template-areas: 'photo panel';
+        min-height: calc(100svh - var(--store-header-height) - var(--login-trust-height) - 2px);
+    }
+    .login-panel { padding-inline: clamp(2rem, 5vw, 4.5rem); }
+    .login-photo img { object-position: center 68%; }
 }
+@media (max-width: 800px) {
+    .login-panel { padding-bottom: clamp(1.5rem, 6vw, 2.5rem); }
 }
-
-/* Small Mobile Styles (360px and below) */
-@media (max-width: 360px) {
-    .auth-form-panel {
-        padding: var(--space-3);
-        padding-top: var(--space-6);
-    }
-
-    .selection-title {
-        font-size: var(--text-base);
-    }
-
-    .selection-subtitle {
-        font-size: 11px;
-    }
-
-    .user-type-card {
-        padding: var(--space-3);
-    }
-
-    .user-type-card .card-icon {
-        width: 40px;
-        height: 40px;
-    }
-
-    .user-type-card .card-icon svg {
-        width: 20px;
-        height: 20px;
-    }
-
-    .user-type-card h3 {
-        font-size: var(--text-xs);
-    }
-
-    .user-type-card p {
-        font-size: 10px;
-    }
-
-    .portal-badge {
-        font-size: 10px;
-        padding: 3px 6px;
-    }
-
-    .portal-badge svg {
-        width: 12px;
-        height: 12px;
-    }
-
-    .auth-tab {
-        padding: var(--space-1-5) var(--space-2);
-        font-size: 11px;
-    }
+@media (max-width: 460px) {
+    .login-field-row { grid-template-columns: minmax(0, 1fr); }
+    .login-photo img { object-position: center 78%; }
+    .login-forgot { min-height: 34px; }
 }
-
-/* Touch-friendly improvements */
-@media (hover: none) and (pointer: coarse) {
-    .user-type-card {
-        -webkit-tap-highlight-color: transparent;
-    }
-
-    .user-type-card:active {
-        transform: scale(0.98);
-    }
-
-    .back-button:active {
-        background: var(--color-gray-200);
-    }
-
-    .auth-tab:active {
-        opacity: 0.7;
-    }
-
-    .submit-btn:active:not(:disabled) {
-        transform: scale(0.98);
-    }
-
-    .password-toggle:active {
-        opacity: 0.7;
-    }
-
-    .checkbox-label:active {
-        opacity: 0.7;
-    }
-}
-
-/* Safe area insets for notched devices */
-@supports (padding-top: env(safe-area-inset-top)) {
-    .auth-form-panel {
-        padding-top: calc(var(--space-10) + env(safe-area-inset-top));
-        padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
-        padding-left: calc(var(--space-6) + env(safe-area-inset-left));
-        padding-right: calc(var(--space-6) + env(safe-area-inset-right));
-    }
-
-    @media (max-width: 480px) {
-        .auth-form-panel {
-            padding-top: calc(var(--space-8) + env(safe-area-inset-top));
-            padding-left: calc(var(--space-4) + env(safe-area-inset-left));
-            padding-right: calc(var(--space-4) + env(safe-area-inset-right));
-        }
-    }
-
-    @media (max-width: 360px) {
-        .auth-form-panel {
-            padding-top: calc(var(--space-6) + env(safe-area-inset-top));
-            padding-left: calc(var(--space-3) + env(safe-area-inset-left));
-            padding-right: calc(var(--space-3) + env(safe-area-inset-right));
-        }
-    }
-}
-
-/* Landscape mode adjustments for mobile */
-@media (max-height: 500px) and (orientation: landscape) {
-    .auth-form-panel {
-        padding-top: var(--space-4);
-        align-items: center;
-    }
-
-    .selection-title {
-        font-size: var(--text-lg);
-        margin-bottom: var(--space-1);
-    }
-
-    .selection-subtitle {
-        margin-bottom: var(--space-4);
-    }
-
-    .user-type-selector {
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: var(--space-3);
-    }
-
-    .user-type-card {
-        flex: 0 0 calc(33.333% - var(--space-3));
-        max-width: 180px;
-        flex-direction: column;
-        text-align: center;
-    }
-
-    .auth-tabs {
-        margin-bottom: var(--space-4);
-    }
-
-    .auth-form {
-        gap: var(--space-3);
-    }
-
-    .form-row {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .submit-btn {
-        margin-top: var(--space-1);
-    }
-
-    .demo-credentials {
-        margin-top: var(--space-3);
-    }
-}
+.login-change svg { width: 1.125rem; height: auto; }

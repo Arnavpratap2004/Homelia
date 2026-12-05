@@ -1,16 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import {
-    ChevronRight,
+    ChevronLeft,
     Truck,
     Shield,
+    Check,
     CheckCircle2,
     FileText,
     AlertCircle,
     Loader2,
     Lock,
-    Gift,
-    Home,
     Sparkles
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
@@ -30,9 +30,19 @@ const Checkout = () => {
     const [currentStep, setCurrentStep] = useState(1);
     const [orderPlaced, setOrderPlaced] = useState(false);
     const [orderId, setOrderId] = useState('');
-    const [paymentMethod, setPaymentMethod] = useState('upi');
+    const [confirmedTotal, setConfirmedTotal] = useState<number | null>(null);
+    const { isAuthenticated, isLoading: authLoading } = useAuth();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [orderNotes, setOrderNotes] = useState('');
+    const mainRef = useRef<HTMLDivElement>(null);
+    // Bring the new step into view when moving between steps from lower on the page
+    useEffect(() => {
+        const main = mainRef.current;
+        if (!main) return;
+        const top = main.getBoundingClientRect().top + window.scrollY - 96;
+        if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
+    }, [currentStep]);
 
     // Form state
     const [shippingAddress, setShippingAddress] = useState({
@@ -49,13 +59,13 @@ const Checkout = () => {
 
     const gstRate = 0.18;
     const gstAmount = subtotal * gstRate;
-    const shipping = subtotal > 50000 ? 0 : 2500; // Free shipping over 50k
+    const shipping = Math.max(500, items.reduce((sum, item) => sum + item.quantity * 50, 0));
     const total = subtotal + gstAmount + shipping;
 
     const steps: CheckoutStep[] = [
         { id: 1, title: 'Delivery', completed: currentStep > 1 },
         { id: 2, title: 'Billing', completed: currentStep > 2 },
-        { id: 3, title: 'Payment', completed: currentStep > 3 },
+        { id: 3, title: 'Review', completed: currentStep > 3 },
     ];
 
     const handlePlaceOrder = async () => {
@@ -69,13 +79,15 @@ const Checkout = () => {
                     quantity: item.quantity
                 })),
                 shippingAddress: shippingAddress,
-                billingAddress: shippingAddress, // Same as shipping for now
-                notes: `Payment method: ${paymentMethod}`
+                billingAddress: shippingAddress,
+                notes: orderNotes.trim() || undefined
             });
 
             if (response.success) {
-                const newOrderId = `ORD-${Date.now().toString().slice(-8)}`;
-                setOrderId(newOrderId);
+                const order = response.data as { orderNumber?: string; totalAmount?: string | number } | undefined;
+                setOrderId(order?.orderNumber ?? '');
+                const amount = Number(order?.totalAmount);
+                setConfirmedTotal(Number.isFinite(amount) ? amount : null);
                 clearCart();
                 setOrderPlaced(true);
                 window.scrollTo(0, 0); // Scroll to top for success message
@@ -110,6 +122,16 @@ const Checkout = () => {
         );
     }
 
+    if (!isAuthenticated && !orderPlaced) {
+        return <div className="cart-empty-page"><div className="container"><div className="empty-cart-card card">
+            <Lock size={44} />
+            <h1>{authLoading ? 'Checking your account…' : 'Sign in to check out'}</h1>
+            {!authLoading && <><p>Your laminates will stay in your cart while you sign in.</p>
+                <Link to="/login?next=checkout" className="btn btn-primary">Sign in</Link>
+                <Link to="/request-quote" className="editorial-link">Request a quote instead</Link></>}
+        </div></div></div>;
+    }
+
     if (orderPlaced) {
         return (
             <div className="order-success-page">
@@ -118,7 +140,7 @@ const Checkout = () => {
                         <div key={i} className="confetti" style={{
                             left: `${Math.random() * 100}%`,
                             animationDelay: `${Math.random() * 2}s`,
-                            backgroundColor: ['#2563EB', '#DC2626', '#10B981', '#F59E0B'][Math.floor(Math.random() * 4)]
+                            backgroundColor: ['#661d23', '#99723d', '#dcb983', '#b59870'][Math.floor(Math.random() * 4)]
                         }}></div>
                     ))}
                 </div>
@@ -128,27 +150,23 @@ const Checkout = () => {
                             <div className="success-icon-bloom">
                                 <CheckCircle2 size={56} />
                             </div>
-                            <h1>Welcome to the Family!</h1>
-                            <p className="success-subtitle">We're delighted to be part of your home journey.</p>
+                            <h1>Order placed</h1>
+                            <p className="success-subtitle">Your order is awaiting payment. No payment was collected here.</p>
                         </div>
 
                         <div className="order-receipt card">
                             <div className="receipt-header">
-                                <span>Receipt</span>
+                                <span>Order reference</span>
                                 <strong>{orderId}</strong>
                             </div>
                             <div className="receipt-body">
                                 <div className="receipt-row">
-                                    <span>Total Amount</span>
-                                    <strong>{formatPrice(total)}</strong>
-                                </div>
-                                <div className="receipt-row">
-                                    <span>Estimated Delivery</span>
-                                    <strong>5-7 Business Days</strong>
+                                    <span>Amount due</span>
+                                    <strong>{confirmedTotal === null ? 'See your order' : formatPrice(confirmedTotal)}</strong>
                                 </div>
                                 <div className="receipt-divider"></div>
                                 <p className="receipt-note">
-                                    We've sent a detailed confirmation to your email.
+                                    View your order for details, or contact Homelia for payment instructions.
                                 </p>
                             </div>
                         </div>
@@ -169,29 +187,24 @@ const Checkout = () => {
 
     return (
         <div className="checkout-page">
-            <div className="checkout-header-simple">
-                <div className="container">
-                    <div className="header-content">
-                        <Link to="/" className="logo-link">
-                            <Home size={20} />
-                            <span>Homelia</span>
-                        </Link>
+            <div className="container">
+                <header className="checkout-head">
+                    <nav className="checkout-crumb" aria-label="Breadcrumb"><Link to="/">Home</Link><span aria-hidden="true">/</span><Link to="/cart">Cart</Link><span aria-hidden="true">/</span><span aria-current="page">Checkout</span></nav>
+                    <div className="checkout-title">
+                        <h1>Checkout</h1>
                         <div className="secure-badge">
                             <Lock size={14} />
-                            <span>Secure Checkout</span>
+                            <span>Secure checkout</span>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <div className="container">
+                </header>
                 <div className="checkout-layout">
-                    <div className="checkout-main">
+                    <div className="checkout-main" ref={mainRef}>
                         <div className="checkout-progress">
                             {steps.map((step, idx) => (
                                 <div key={step.id} className={`progress-step ${currentStep === step.id ? 'active' : ''} ${step.completed ? 'completed' : ''}`}>
                                     <div className="step-marker">
-                                        {step.completed ? <CheckCircle2 size={16} /> : <span>{step.id}</span>}
+                                        {step.completed ? <Check size={15} strokeWidth={2.5} /> : <span>{step.id}</span>}
                                     </div>
                                     <span className="step-label">{step.title}</span>
                                     {idx < steps.length - 1 && <div className="step-connector"></div>}
@@ -263,14 +276,14 @@ const Checkout = () => {
 
                                     <div className="form-actions">
                                         <Link to="/cart" className="btn-back">
-                                            <ChevronRight className="rotate-180" size={16} />
+                                            <ChevronLeft size={16} />
                                             Back to Cart
                                         </Link>
                                         <button
                                             type="button"
                                             className="btn btn-primary"
                                             onClick={() => setCurrentStep(2)}
-                                            disabled={!shippingAddress.name || !shippingAddress.address1}
+                                            disabled={!shippingAddress.name.trim() || !shippingAddress.phone.trim() || !shippingAddress.address1.trim() || !shippingAddress.city.trim() || !/^\d{6}$/.test(shippingAddress.pincode.trim())}
                                         >
                                             Continue to Details
                                         </button>
@@ -287,40 +300,22 @@ const Checkout = () => {
                                     <p>Details for your tax invoice and warranty.</p>
                                 </div>
                                 <form className="checkout-form">
-                                    <label className="checkbox-frame">
-                                        <input type="checkbox" defaultChecked />
-                                        <span className="checkbox-text">Billing address same as shipping</span>
-                                    </label>
-
                                     <div className="gst-container">
-                                        <div className="gst-header">
-                                            <FileText size={18} />
-                                            <h3>GST Details (Optional)</h3>
-                                        </div>
-                                        <p className="gst-hint">Enter your GSTIN to claim input tax credit on this purchase.</p>
-                                        <div className="form-grid">
-                                            <div className="input-group">
-                                                <label>Company Name</label>
-                                                <input type="text" placeholder="Business Name" />
-                                            </div>
-                                            <div className="input-group">
-                                                <label>GSTIN</label>
-                                                <input type="text" placeholder="e.g. 27AABCU..." />
-                                            </div>
-                                        </div>
+                                        <div className="gst-header"><FileText size={18} /><h3>Billing details</h3></div>
+                                        <p className="gst-hint">We'll use your delivery address and the GST details on your account for invoicing.</p>
                                     </div>
-
-                                    <div className="input-group full-width mt-4">
-                                        <label>Order Notes</label>
-                                        <textarea placeholder="Any specific requirements or gate instructions?" rows={3} />
+                                    <div className="input-group full-width">
+                                        <label htmlFor="checkout-notes">Order notes</label>
+                                        <textarea id="checkout-notes" placeholder="Any specific requirements or gate instructions?" rows={3} value={orderNotes} onChange={event => setOrderNotes(event.target.value)} />
                                     </div>
 
                                     <div className="form-actions">
                                         <button type="button" className="btn-back" onClick={() => setCurrentStep(1)}>
+                                            <ChevronLeft size={16} />
                                             Back
                                         </button>
                                         <button type="button" className="btn btn-primary" onClick={() => setCurrentStep(3)}>
-                                            Continue to Payment
+                                            Review order
                                         </button>
                                     </div>
                                 </form>
@@ -332,56 +327,9 @@ const Checkout = () => {
                             <div className="form-section fade-in">
                                 <div className="section-header">
                                     <h2>Complete Your Order</h2>
-                                    <p>Safe and secure payment processing.</p>
+                                    <p>Pay after placing your order. No payment is collected on this page.</p>
                                 </div>
-
-                                <div className="payment-stack">
-                                    <div
-                                        className={`payment-card ${paymentMethod === 'upi' ? 'selected' : ''}`}
-                                        onClick={() => setPaymentMethod('upi')}
-                                    >
-                                        <div className="payment-radio">
-                                            <div className="radio-dot"></div>
-                                        </div>
-                                        <div className="payment-info">
-                                            <strong>UPI / Apps</strong>
-                                            <span>Google Pay, PhonePe, Paytm, BHIM</span>
-                                        </div>
-                                    </div>
-
-                                    <div
-                                        className={`payment-card ${paymentMethod === 'card' ? 'selected' : ''}`}
-                                        onClick={() => setPaymentMethod('card')}
-                                    >
-                                        <div className="payment-radio">
-                                            <div className="radio-dot"></div>
-                                        </div>
-                                        <div className="payment-info">
-                                            <strong>Credit / Debit Card</strong>
-                                            <span>Visa, Mastercard, Rupay, Amex</span>
-                                        </div>
-                                    </div>
-
-                                    <div
-                                        className={`payment-card ${paymentMethod === 'netbanking' ? 'selected' : ''}`}
-                                        onClick={() => setPaymentMethod('netbanking')}
-                                    >
-                                        <div className="payment-radio">
-                                            <div className="radio-dot"></div>
-                                        </div>
-                                        <div className="payment-info">
-                                            <strong>Net Banking</strong>
-                                            <span>All major Indian banks supported</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="trust-badges">
-                                    <div className="secure-note">
-                                        <Shield size={16} />
-                                        <span>256-bit SSL Encrypted Payment</span>
-                                    </div>
-                                </div>
+                                <div className="trust-badges"><div className="secure-note"><Shield size={16} /><span>Final pricing and freight are confirmed by the order service.</span></div></div>
 
                                 {error && (
                                     <div className="error-banner">
@@ -392,6 +340,7 @@ const Checkout = () => {
 
                                 <div className="form-actions">
                                     <button type="button" className="btn-back" onClick={() => setCurrentStep(2)}>
+                                        <ChevronLeft size={16} />
                                         Back
                                     </button>
                                     <button
@@ -407,7 +356,7 @@ const Checkout = () => {
                                             </>
                                         ) : (
                                             <>
-                                                Pay {formatPrice(total)}
+                                                Place order
                                             </>
                                         )}
                                     </button>
@@ -447,11 +396,11 @@ const Checkout = () => {
                                 </div>
                                 <div className="breakdown-row">
                                     <span>Shipping</span>
-                                    <span>{shipping === 0 ? 'Free' : formatPrice(shipping)}</span>
+                                    <span>{formatPrice(shipping)}</span>
                                 </div>
                                 <div className="breakdown-divider"></div>
                                 <div className="breakdown-row total">
-                                    <span>Total</span>
+                                    <span>Estimated total</span>
                                     <span>{formatPrice(total)}</span>
                                 </div>
                             </div>
@@ -459,11 +408,7 @@ const Checkout = () => {
                             <div className="trust-footer">
                                 <div className="trust-pill">
                                     <Truck size={14} />
-                                    <span>Express Ship</span>
-                                </div>
-                                <div className="trust-pill">
-                                    <Gift size={14} />
-                                    <span>Care Pack</span>
+                                    <span>Pan-India delivery</span>
                                 </div>
                             </div>
                         </div>

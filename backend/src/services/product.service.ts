@@ -189,9 +189,16 @@ class ProductService {
                 productCode: true,
                 brand: true,
                 category: true,
+                finish: true,
+                texture: true,
                 price: true,
+                isPriceOnRequest: true,
+                moq: true,
+                stockQuantity: true,
                 images: true,
                 colors: true,
+                isFeatured: true,
+                isBestseller: true,
             }
         });
     }

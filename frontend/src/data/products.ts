@@ -6,7 +6,7 @@ export interface Product {
     sku: string;
     brand: 'durian' | 'rockstar';
     category: 'decorative' | 'compact' | 'exterior' | 'fire-retardant' | 'anti-bacterial';
-    finish: 'matte' | 'glossy' | 'suede' | 'textured' | 'high-gloss' | 'silk';
+    finish: 'matte' | 'glossy' | 'suede' | 'textured' | 'high-gloss' | 'silk' | 'metallic';
     texture: string;
     thickness: string;
     sheetSize: string;
@@ -138,7 +138,7 @@ export const products: Product[] = [
             'Impact Resistance': '20N (Minimum)',
             'Light Fastness': 'Blue Scale 6'
         },
-        images: ['/images/products/american-walnut-1.jpg'],
+        images: ['/editorial/american-walnut.webp'],
         colors: ['#654321', '#8B4513', '#A0522D'],
         inStock: true,
         featured: true,
@@ -169,7 +169,7 @@ export const products: Product[] = [
             'Impact Resistance': '20N (Minimum)',
             'Light Fastness': 'Blue Scale 6'
         },
-        images: ['/images/products/nordic-oak-1.jpg'],
+        images: ['/editorial/nordic-oak.webp'],
         colors: ['#DEB887', '#F5DEB3', '#FAEBD7'],
         inStock: true,
         featured: true,
@@ -200,7 +200,7 @@ export const products: Product[] = [
             'Impact Resistance': '25N (Minimum)',
             'Light Fastness': 'Blue Scale 7'
         },
-        images: ['/images/products/charcoal-slate-1.jpg'],
+        images: ['/editorial/durian/charcoal-slate.webp'],
         colors: ['#2F4F4F', '#696969', '#808080'],
         inStock: true,
         featured: false,
@@ -231,7 +231,7 @@ export const products: Product[] = [
             'Gloss Level': '85+ GU',
             'Light Fastness': 'Blue Scale 7'
         },
-        images: ['/images/products/pure-white-gloss-1.jpg'],
+        images: ['/editorial/pure-white.webp'],
         colors: ['#FFFFFF', '#F5F5F5', '#FAFAFA'],
         inStock: true,
         featured: true,
@@ -325,7 +325,7 @@ export const products: Product[] = [
             'Impact Resistance': '25N (Minimum)',
             'Light Fastness': 'Blue Scale 7'
         },
-        images: ['/images/products/urban-concrete-1.jpg'],
+        images: ['/editorial/rockstar/finish-concrete.webp'],
         colors: ['#808080', '#A9A9A9', '#696969'],
         inStock: true,
         featured: true,
@@ -356,7 +356,7 @@ export const products: Product[] = [
             'Gloss Level': '5-10 GU',
             'Light Fastness': 'Blue Scale 7'
         },
-        images: ['/images/products/midnight-black-1.jpg'],
+        images: ['/editorial/rockstar/finish-black.webp'],
         colors: ['#1A1A1A', '#2D2D2D', '#3D3D3D'],
         inStock: true,
         featured: true,
@@ -387,7 +387,7 @@ export const products: Product[] = [
             'Gloss Level': '60-70 GU',
             'Light Fastness': 'Blue Scale 6'
         },
-        images: ['/images/products/bronze-metallic-1.jpg'],
+        images: ['/editorial/rockstar/finish-bronze.webp'],
         colors: ['#CD7F32', '#B8860B', '#DAA520'],
         inStock: true,
         featured: false,
@@ -418,7 +418,7 @@ export const products: Product[] = [
             'Impact Resistance': '20N (Minimum)',
             'Light Fastness': 'Blue Scale 6'
         },
-        images: ['/images/products/tropical-teak-1.jpg'],
+        images: ['/editorial/rockstar/finish-teak.webp'],
         colors: ['#D2691E', '#CD853F', '#DEB887'],
         inStock: true,
         featured: false,
@@ -449,7 +449,7 @@ export const products: Product[] = [
             'Impact Resistance': '20N (Minimum)',
             'Light Fastness': 'Blue Scale 6'
         },
-        images: ['/images/products/linen-fabric-1.jpg'],
+        images: ['/editorial/rockstar/finish-linen.webp'],
         colors: ['#F5F5DC', '#E8E4C9', '#D2C8B0'],
         inStock: true,
         featured: true,
@@ -480,7 +480,7 @@ export const products: Product[] = [
             'Abrasion Resistance': '350 rev (Minimum)',
             'Light Fastness': 'Blue Scale 6'
         },
-        images: ['/images/products/fire-shield-1.jpg'],
+        images: ['/editorial/catalog/fire-shield.webp'],
         colors: ['#E0E0E0', '#D0D0D0', '#C0C0C0'],
         inStock: true,
         featured: false,

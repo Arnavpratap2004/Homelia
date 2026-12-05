@@ -1,12 +1,14 @@
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { BrowserRouter as Router, Routes, Route, matchPath, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { SavedProvider } from './context/SavedContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
 import Home from './pages/Home';
-import ComingSoon from './pages/ComingSoon';
-import BrandPage from './pages/BrandPage';
+import Catalog from './pages/Catalog';
+import ProductDetail from './pages/ProductDetail';
 import RequestQuote from './pages/RequestQuote';
 import SampleOrder from './pages/SampleOrder';
 import Cart from './pages/Cart';
@@ -17,9 +19,15 @@ import Dashboard from './pages/Dashboard';
 import Contact from './pages/Contact';
 import FAQ from './pages/FAQ';
 import BulkOrder from './pages/BulkOrder';
+import NotFound from './pages/NotFound';
 // Role-specific dashboards
 import AdminDashboard from './pages/admin/AdminDashboard';
 import DealerDashboard from './pages/dealer/DealerDashboard';
+import ScrollToTop from './components/ScrollToTop';
+
+const BrandPage = lazy(() => import('./pages/BrandPage'));
+const DurianPage = lazy(() => import('./pages/DurianPage'));
+const RockstarPage = lazy(() => import('./pages/RockstarPage'));
 
 // Layout wrapper that conditionally shows Header/Footer
 function AppLayout({ children }: { children: React.ReactNode }) {
@@ -30,6 +38,7 @@ function AppLayout({ children }: { children: React.ReactNode }) {
     const isDealerRoute = location.pathname.startsWith('/dealer');
     const isB2BDashboard = location.pathname === '/dashboard';
     const isStandaloneDashboard = isAdminRoute || isDealerRoute || isB2BDashboard;
+    const isLoginRoute = matchPath('/login', location.pathname);
 
     if (isStandaloneDashboard) {
         // Render without Header/Footer for all dashboard pages
@@ -38,9 +47,9 @@ function AppLayout({ children }: { children: React.ReactNode }) {
 
     // Render with Header/Footer for all other routes
     return (
-        <div className="app">
+        <div className={isLoginRoute ? 'app app--login' : 'app'}>
             <Header />
-            <main className="main-content">
+            <main className="main-content" id="main-content" tabIndex={-1}>
                 {children}
             </main>
             <Footer />
@@ -48,25 +57,30 @@ function AppLayout({ children }: { children: React.ReactNode }) {
     );
 }
 
-import ScrollToTop from './components/ScrollToTop';
-
 function App() {
     return (
         <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <ScrollToTop />
             <AuthProvider>
-                <CartProvider>
+                <SavedProvider>
+                  <CartProvider>
                     <AppLayout>
                         <Routes>
                             {/* Public Routes */}
                             <Route path="/" element={<Home />} />
 
-                            {/* Product pages - Coming Soon */}
-                            <Route path="/catalog" element={<ComingSoon />} />
-                            <Route path="/product/:id" element={<ComingSoon />} />
+                            <Route path="/catalog" element={<Catalog />} />
+                            <Route path="/product/:id" element={<ProductDetail />} />
 
-                            {/* Brands - Active with catalogues */}
-                            <Route path="/brands/:brandId" element={<BrandPage />} />
+                            <Route path="/brands/durian" element={
+                                <Suspense fallback={<p className="route-loading" role="status">Loading Durian Laminates…</p>}><DurianPage /></Suspense>
+                            } />
+                            <Route path="/brands/rockstar" element={
+                                <Suspense fallback={<p className="route-loading" role="status">Loading Rockstar Laminates…</p>}><RockstarPage /></Suspense>
+                            } />
+                            <Route path="/brands/:brandId" element={
+                                <Suspense fallback={<p className="route-loading" role="status">Loading brand catalogues…</p>}><BrandPage /></Suspense>
+                            } />
 
                             <Route path="/request-quote" element={<RequestQuote />} />
                             <Route path="/sample-order" element={<SampleOrder />} />
@@ -107,9 +121,11 @@ function App() {
                                     </ProtectedRoute>
                                 }
                             />
+                            <Route path="*" element={<NotFound />} />
                         </Routes>
                     </AppLayout>
-                </CartProvider>
+                  </CartProvider>
+                </SavedProvider>
             </AuthProvider>
         </Router>
     );

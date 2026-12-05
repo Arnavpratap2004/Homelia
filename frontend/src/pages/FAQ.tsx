@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronRight, ChevronDown, Search, HelpCircle } from 'lucide-react';
 import './FAQ.css';
 
@@ -10,7 +10,9 @@ interface FAQItem {
 }
 
 const FAQ = () => {
-    const [activeCategory, setActiveCategory] = useState('all');
+    const [params, setParams] = useSearchParams();
+    const activeCategory = params.get('category') || 'all';
+    const setActiveCategory = (category: string) => setParams(category === 'all' ? {} : { category });
     const [openItems, setOpenItems] = useState<number[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -37,7 +39,7 @@ const FAQ = () => {
         {
             category: 'orders',
             question: 'Do you deliver across India?',
-            answer: 'Yes, we deliver to all major cities and towns across India. Shipping charges are calculated based on your location and order weight. Orders above ₹50,000 qualify for free shipping.'
+            answer: 'Yes, we deliver to all major cities and towns across India. Freight is estimated at checkout and confirmed when you place your order.'
         },
         {
             category: 'orders',
@@ -67,7 +69,7 @@ const FAQ = () => {
         {
             category: 'payments',
             question: 'What payment methods do you accept?',
-            answer: 'We accept UPI (Google Pay, PhonePe, Paytm), credit/debit cards (Visa, MasterCard, Rupay), net banking, and bank transfers (RTGS/NEFT). For B2B orders, we also offer credit terms for verified businesses.'
+            answer: 'No payment is collected at online checkout. Once you have an order reference, contact Homelia for payment instructions. Verified business customers can ask about credit terms.'
         },
         {
             category: 'payments',
@@ -209,7 +211,7 @@ const FAQ = () => {
                     </div>
                     <div className="cta-actions">
                         <Link to="/contact" className="btn btn-primary">Contact Us</Link>
-                        <a href="tel:+919876543210" className="btn btn-outline">Call: +91 98765 43210</a>
+                        <a href="tel:+919835268202" className="btn btn-outline">Call: +91 98352 68202</a>
                     </div>
                 </div>
             </div>

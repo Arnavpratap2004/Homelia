@@ -1,428 +1,212 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-    ArrowRight,
-    Package,
-    FileText,
-    Palette,
-    Star,
-    CheckCircle2,
-    TrendingUp,
-    Users,
-    Building2
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { productsApi } from '../api';
 import ProductCard from '../components/ProductCard';
-import ExpandableBrands from '../components/ExpandableBrands';
-import { getFeaturedProducts, getBestsellerProducts, categories, brands, Product } from '../data/products';
+import { brands, categories, getFeaturedProducts } from '../data/products';
+import { catalogueRequestPath, editorialImage, highPriority, moods, storefrontProducts } from '../data/storefront';
 import './Home.css';
 
-const Home = () => {
-    const [showBrands, setShowBrands] = useState(false);
-    const [_featuredProducts, setFeaturedProducts] = useState<Product[]>(getFeaturedProducts().slice(0, 3));
-    const [_bestsellerProducts, setBestsellerProducts] = useState<Product[]>(getBestsellerProducts().slice(0, 3));
+const stats = [['500+', 'Designs'], ['2', 'Premium brands'], ['1,000+', 'Projects']];
+const projectLinks = [
+    { name: 'Bulk orders', description: 'Get volume pricing for larger orders.', to: '/bulk-order' },
+    { name: 'Request a quote', description: 'Share your finishes and quantities for a project price.', to: '/request-quote' },
+    { name: 'Request a catalogue', description: 'Browse the Durian and Rockstar collections.', to: catalogueRequestPath },
+];
+const benefits = [
+    ['Authorized distributor', 'Durian & Rockstar'],
+    ['Dealer pricing', 'For bulk orders'],
+    ['Expert support', 'Material and project guidance'],
+    ['GST invoicing', 'For business purchases'],
+];
+const stories = [
+    { name: 'Rajesh Kumar', role: 'Interior Designer, Mumbai', quote: 'The quality is exceptional. Their curated collection made our selection process effortless, and the bulk pricing is unmatched.' },
+    { name: 'Priya Sharma', role: 'Architect, Delhi', quote: 'Two years of consistent quality and service. The sample service is fantastic—clients love seeing the actual textures.' },
+    { name: 'Amit Mehta', role: 'Contractor, Bangalore', quote: 'Quick delivery and genuine products. The quote system saves considerable time on large commercial projects.' },
+];
+const fallbackFeatured = getFeaturedProducts().slice(0, 3);
 
-    // Fetch products from API on mount
+function Scene({ name, priority = false }: { name: string; priority?: boolean }) {
+    return (
+        <picture className="home-scene">
+            <source media="(max-width: 650px)" srcSet={editorialImage(`${name}-mobile`)} />
+            <img src={editorialImage(name)} alt="" {...(priority ? highPriority : {})} loading={priority ? 'eager' : 'lazy'} decoding="async" />
+        </picture>
+    );
+}
+
+function Home() {
+    const [featured, setFeatured] = useState(fallbackFeatured);
+    const [storyIndex, setStoryIndex] = useState(1);
+    const story = stories[storyIndex];
+    const walnut = featured.find(product => product.sku === 'DUR-WG-001');
+
     useEffect(() => {
-        const fetchProducts = async () => {
-            try {
-                // Fetch featured products
-                const featuredRes = await productsApi.getFeatured();
-                if (featuredRes.success && Array.isArray(featuredRes.data) && featuredRes.data.length > 0) {
-                    setFeaturedProducts(featuredRes.data.slice(0, 3) as Product[]);
-                }
-
-                // Fetch bestsellers
-                const bestsellersRes = await productsApi.getBestsellers();
-                if (bestsellersRes.success && Array.isArray(bestsellersRes.data) && bestsellersRes.data.length > 0) {
-                    setBestsellerProducts(bestsellersRes.data.slice(0, 3) as Product[]);
-                }
-            } catch (error) {
-                console.log('Using mock product data (API not available)');
-                // Keep using mock data (already set as initial state)
+        let cancelled = false;
+        productsApi.getFeatured().then(response => {
+            const live = storefrontProducts(response.data);
+            if (!cancelled && response.success && live.length) {
+                const priority = (sku: string) => {
+                    const index = fallbackFeatured.findIndex(product => product.sku === sku);
+                    return index === -1 ? fallbackFeatured.length : index;
+                };
+                setFeatured(live.sort((a, b) => priority(a.sku) - priority(b.sku)).slice(0, 3));
             }
-        };
-        fetchProducts();
+        }).catch(() => { /* Keep the seed collection available offline. */ });
+        return () => { cancelled = true; };
     }, []);
 
     return (
-        <div className="home">
-            {/* Hero Section */}
-            <section className="hero">
-                <div className="hero-bg">
-                    <div className="hero-gradient"></div>
-                </div>
-                <div className="container">
-                    <div className="hero-content animate-fade-in-up">
-                        <div className="hero-text">
-                            <div className="hero-badge">
-                                <span>Authorized Distributor</span>
-                            </div>
-                            <h1 className="hero-title">
-                                Crafted for <br />
-                                <span className="text-gradient">Quiet Living</span>
-                            </h1>
-                            <p className="hero-subtitle">
-                                Premium laminates that bring warmth, texture, and timeless elegance to spaces designed for life.
-                            </p>
-                            <div className="hero-ctas">
-                                <button onClick={() => setShowBrands(true)} className="btn btn-primary btn-lg">
-                                    Explore Collection
-                                </button>
-                                <Link to="/contact" className="btn btn-outline btn-lg">
-                                    Request Catalogue
-                                </Link>
-                            </div>
-                            <div className="hero-stats">
-                                <div className="hero-stat">
-                                    <span className="stat-number">500+</span>
-                                    <span className="stat-label">Designs</span>
-                                </div>
-                                <div className="stat-divider"></div>
-                                <div className="hero-stat">
-                                    <span className="stat-number">2</span>
-                                    <span className="stat-label">Premium Brands</span>
-                                </div>
-                                <div className="stat-divider"></div>
-                                <div className="hero-stat">
-                                    <span className="stat-number">1000+</span>
-                                    <span className="stat-label">Projects</span>
-                                </div>
+        <div className="home-editorial">
+            <div className="home-opening">
+                <section className="home-hero" aria-labelledby="home-hero-title">
+                    <Scene name="walnut-interior" priority />
+                    <div className="home-hero-inner store-wrap">
+                        <div className="home-hero-copy">
+                            <p className="home-eyebrow">Decorative laminates</p>
+                            <h1 id="home-hero-title">Crafted for<br /><em>quiet living.</em></h1>
+                            <p className="home-scene-description">Discover woodgrains, stone textures<br className="hero-break" /> and soft mattes for your home.</p>
+                            <div className="home-actions">
+                                <Link to="/catalog" className="home-primary">Explore laminates <ArrowRight size={18} /></Link>
+                                <Link to={catalogueRequestPath} className="editorial-link">Request catalogue</Link>
                             </div>
                         </div>
+                        <Link to={walnut ? `/product/${walnut.id}` : '/catalog?q=walnut'} className="home-hotspot">
+                            <img src={editorialImage('walnut-swatch')} alt="" width="52" height="52" />
+                            <span>Walnut woodgrain</span><ArrowRight size={19} />
+                        </Link>
+                    </div>
+                </section>
+
+                <section className="home-stats store-wrap" aria-label="Homelia at a glance">
+                    {stats.map(([value, label]) => <div key={label}><strong>{value}</strong><span>{label}</span></div>)}
+                </section>
+            </div>
+
+            <section className="home-split home-samples" aria-labelledby="home-samples-title">
+                <img src={editorialImage('laminate-samples')} alt="A hand lifting a walnut laminate sheet to reveal oak and stone finishes" loading="lazy" decoding="async" />
+                <div className="home-split-copy">
+                    <h2 id="home-samples-title">The art of <em>considered</em> design.</h2>
+                    <p>See how a grain catches the light. Feel the difference between a soft matte and an open-pore finish.</p>
+                    <Link to="/sample-order" className="editorial-link">Request a sample <ArrowRight size={21} /></Link>
+                </div>
+            </section>
+
+            <section className="home-moods store-wrap" aria-labelledby="home-moods-title">
+                <div className="home-section-head">
+                    <h2 id="home-moods-title">Explore by mood</h2>
+                    <Link to="/catalog" className="editorial-link">View all laminates <ArrowRight size={19} /></Link>
+                </div>
+                <div className="home-mood-grid">
+                    {moods.map(mood => (
+                        <Link to={`/catalog?mood=${mood.id}`} key={mood.id} className="home-mood-card">
+                            <div className="home-mood-image"><img src={editorialImage(`mood-${mood.id}`)} alt={mood.alt} loading="lazy" decoding="async" /></div>
+                            <div className="home-mood-label">
+                                <h3>{mood.title}</h3>
+                                <div className="home-swatches" aria-hidden="true">
+                                    {[1, 2, 3].map(swatch => <img key={swatch} src={editorialImage(`swatch-${mood.id}-${swatch}`)} alt="" loading="lazy" width="34" height="34" />)}
+                                </div>
+                            </div>
+                        </Link>
+                    ))}
+                </div>
+            </section>
+
+            <section className="home-dark" aria-labelledby="home-partners-title">
+                <div className="home-partners store-wrap">
+                    <div className="home-partners-intro">
+                        <h2 id="home-partners-title">Our partners</h2>
+                        <p>Authorized distributor</p>
+                    </div>
+                    {brands.map(brand => (
+                        <Link to={`/brands/${brand.id}`} className="home-partner" key={brand.id}>
+                            <div className="home-partner-copy">
+                                <img src={editorialImage(`${brand.id}-mark`)} alt="" className={`home-partner-mark mark-${brand.id}`} loading="lazy" decoding="async" />
+                                <h3>{brand.name}</h3>
+                                <p>{brand.collections.slice(0, 3).join(' · ')}</p>
+                                <span className="editorial-link">Explore {brand.id === 'durian' ? 'Durian' : 'Rockstar'} <ArrowRight size={18} /></span>
+                            </div>
+                            <img src={editorialImage(`${brand.id}-sheets`)} alt="" className="home-partner-sheets" loading="lazy" decoding="async" />
+                        </Link>
+                    ))}
+                </div>
+            </section>
+
+            <section className="home-featured store-wrap" aria-labelledby="home-featured-title">
+                <div className="home-section-head">
+                    <h2 id="home-featured-title">Featured collection</h2>
+                    <Link to="/catalog" className="editorial-link">View all laminates <ArrowRight size={19} /></Link>
+                </div>
+                <div className="home-featured-grid">
+                    {featured.map(product => <ProductCard key={product.id} product={product} />)}
+                </div>
+            </section>
+
+            <section className="home-application-band" aria-labelledby="home-applications-title">
+                <div className="home-applications store-wrap">
+                    <img src={editorialImage('white-oak-cabinetry')} alt="White oak laminate cabinetry lit by a full-height window" loading="lazy" decoding="async" />
+                    <div>
+                        <h2 id="home-applications-title">Shop by application</h2>
+                        <ul className="home-application-list">
+                            {categories.map(category => (
+                                <li key={category.id}><Link to={`/catalog?category=${category.id}`}>
+                                    <span>{category.name.toLowerCase().replace(/^./, char => char.toUpperCase())}</span>
+                                    <span className="home-category-count">{category.count} products</span><ArrowRight size={22} />
+                                </Link></li>
+                            ))}
+                        </ul>
                     </div>
                 </div>
             </section>
 
-            {/* Philosophy Section */}
-            <section className="philosophy-section section">
-                <div className="container">
-                    <div className="philosophy-grid">
-                        <div className="philosophy-content">
-                            <div className="divider-accent"></div>
-                            <h2>The Art of Considered Design</h2>
-                            <p className="philosophy-text">
-                                Every surface tells a story. The grain of wood, the warmth of stone, the subtlety of texture—these are the elements that transform a house into a home.
-                            </p>
-                            <p className="philosophy-text">
-                                At Homelia, we curate laminates that honor craftsmanship and endure time. Our collection speaks to those who value quality, appreciate restraint, and understand that true luxury lies in the details.
-                            </p>
-                        </div>
-                        <div className="philosophy-visual">
-                            <img
-                                src="/design-art.png"
-                                alt="The Art of Considered Design"
-                                className="philosophy-image"
-                            />
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Mood Browsing Section */}
-            <section className="mood-section section">
-                <div className="container">
-                    <div className="section-header text-center">
-                        <h2>Explore by Mood</h2>
-                        <p>Find the atmosphere that resonates with your vision</p>
-                    </div>
-                    <div className="mood-grid">
-                        <Link to="/catalog?mood=calm" className="mood-card">
-                            <div className="mood-image-container">
-                                <img src="/mood-collage.png" alt="Calm & Minimal" className="mood-img mood-img-1" />
-                            </div>
-                            <div className="mood-content">
-                                <span className="mood-icon">○</span>
-                                <h3>Calm & Minimal</h3>
-                                <p>Soft tones for peaceful spaces</p>
-                            </div>
-                        </Link>
-                        <Link to="/catalog?mood=bold" className="mood-card">
-                            <div className="mood-image-container">
-                                <img src="/mood-bold.jpg" alt="Bold & Expressive" className="mood-img mood-img-2" />
-                            </div>
-                            <div className="mood-content">
-                                <span className="mood-icon">◆</span>
-                                <h3>Bold & Expressive</h3>
-                                <p>Statement pieces that endure</p>
-                            </div>
-                        </Link>
-                        <Link to="/catalog?mood=warm" className="mood-card">
-                            <div className="mood-image-container">
-                                <img src="/mood-warm.jpg" alt="Warm & Inviting" className="mood-img mood-img-3" />
-                            </div>
-                            <div className="mood-content">
-                                <span className="mood-icon">◐</span>
-                                <h3>Warm & Inviting</h3>
-                                <p>Natural warmth for living</p>
-                            </div>
-                        </Link>
-                        <Link to="/catalog?mood=elegant" className="mood-card">
-                            <div className="mood-image-container">
-                                <img src="/mood-elegant.jpg" alt="Modern Elegance" className="mood-img mood-img-4" />
-                            </div>
-                            <div className="mood-content">
-                                <span className="mood-icon">◇</span>
-                                <h3>Modern Elegance</h3>
-                                <p>Refined sophistication</p>
-                            </div>
-                        </Link>
-                    </div>
-                </div>
-            </section>
-
-            {/* Brands Section */}
-            <section className="brands-section section">
-                <div className="container">
-                    <div className="section-header text-center">
-                        <h2>Our Partners</h2>
-                        <p>Authorized distributor of India's finest laminate houses</p>
-                    </div>
-                    <div className="brands-grid">
-                        {brands.map((brand) => (
-                            <Link to={`/brands/${brand.id}`} key={brand.id} className="brand-card">
-                                <div className="brand-logo">
-                                    <img
-                                        src={brand.logo}
-                                        alt={`${brand.name} Logo`}
-                                        className="brand-logo-img"
-                                    />
-                                </div>
-                                <div className="brand-info">
-                                    <h3>{brand.name}</h3>
-                                    <p>{brand.tagline}</p>
-                                    <div className="brand-collections">
-                                        {brand.collections.slice(0, 3).map((collection, idx) => (
-                                            <span key={idx} className="badge badge-outline">{collection}</span>
-                                        ))}
-                                    </div>
-                                    <span className="brand-cta">
-                                        View Collection <ArrowRight size={14} />
-                                    </span>
-                                </div>
-                            </Link>
+            <section className="home-split home-project" aria-labelledby="home-project-title">
+                <img src={editorialImage('project-planning')} alt="Laminate samples alongside architectural drawings and a ruler" loading="lazy" decoding="async" />
+                <div className="home-split-copy">
+                    <h2 id="home-project-title">For your project</h2>
+                    <ul className="home-project-links">
+                        {projectLinks.map(item => (
+                            <li key={item.to}><Link to={item.to}>
+                                <span><strong>{item.name}</strong><span>{item.description}</span></span><ArrowRight size={26} />
+                            </Link></li>
                         ))}
-                    </div>
-                </div>
-            </section>
-            
-            {/* Featured Products Section */}
-            <section className="featured-products section">
-                <div className="container">
-                    <div className="section-header">
-                        <div>
-                            <h2>Featured Collection</h2>
-                            <p>Handpicked textures for sophisticated interiors</p>
-                        </div>
-                        <Link to="/catalog" className="btn btn-ghost">
-                            View All <ArrowRight size={16} />
-                        </Link>
-                    </div>
-                    
-                    <div className="products-grid">
-                        {_featuredProducts.slice(0, 3).map(product => (
-                            <ProductCard key={product.id} product={product} />
-                        ))}
-                    </div>
+                    </ul>
                 </div>
             </section>
 
-            {/* Categories Section */}
-            <section className="categories-section section">
-                <div className="container">
-                    <div className="section-header text-center">
-                        <h2>By Application</h2>
-                        <p>Find the perfect laminate for your project</p>
-                    </div>
-                    <div className="categories-grid">
-                        {categories.map((category) => (
-                            <Link
-                                to={`/catalog?category=${category.id}`}
-                                key={category.id}
-                                className="category-card"
-                            >
-                                <div className="category-icon">
-                                    <Palette size={24} />
-                                </div>
-                                <div className="category-info">
-                                    <h3>{category.name}</h3>
-                                    <p>{category.description}</p>
-                                    <span className="category-count">{category.count} Products</span>
-                                </div>
-                                <ArrowRight size={18} className="category-arrow" />
-                            </Link>
-                        ))}
-                    </div>
+            <section className="home-dark" aria-labelledby="home-benefits-title">
+                <div className="home-benefits store-wrap">
+                    <h2 id="home-benefits-title">Why Homelia</h2>
+                    <dl>{benefits.map(([title, description]) => <div key={title}><dt>{title}</dt><dd>{description}</dd></div>)}</dl>
                 </div>
             </section>
 
+            <section className="home-stories store-wrap" aria-labelledby="home-stories-title">
+                <div>
+                    <h2 id="home-stories-title">Client stories</h2>
+                    <figure className="home-story" aria-live="polite">
+                        <blockquote>“{story.quote}”</blockquote>
+                        <figcaption><strong>{story.name}</strong><span>{story.role}</span></figcaption>
+                    </figure>
+                    <div className="home-story-controls" role="group" aria-label="Choose a client story">
+                        {stories.map(({ name }, index) => <button type="button" key={name} aria-pressed={storyIndex === index} onClick={() => setStoryIndex(index)}>{name}</button>)}
+                    </div>
+                </div>
+                <img src={editorialImage('material-study')} alt="A stack of walnut, stone, burgundy, and oak laminate samples" loading="lazy" decoding="async" />
+            </section>
 
-            {/* Quick Actions */}
-            <section className="quick-actions section">
-                <div className="container">
-                    <div className="quick-actions-grid">
-                        <div className="quick-action-card">
-                            <div className="quick-action-icon">
-                                <Package size={28} />
-                            </div>
-                            <h3>Bulk Orders</h3>
-                            <p>Special pricing for architects, designers, and contractors working on large-scale projects.</p>
-                            <Link to="/bulk-order" className="btn btn-primary">
-                                Inquire Now
-                            </Link>
-                        </div>
-                        <div className="quick-action-card">
-                            <div className="quick-action-icon">
-                                <FileText size={28} />
-                            </div>
-                            <h3>Request Quote</h3>
-                            <p>Get customized pricing for your project requirements. Our team responds within 24 hours.</p>
-                            <Link to="/request-quote" className="btn btn-primary">
-                                Get Quote
-                            </Link>
-                        </div>
-                        <div className="quick-action-card">
-                            <div className="quick-action-icon">
-                                <Palette size={28} />
-                            </div>
-                            <h3>Request Catalogue</h3>
-                            <p>Browse our comprehensive catalogue books featuring the full range of laminate designs and finishes.</p>
-                            <Link to="/contact" className="btn btn-primary">
-                                Get Catalogue
-                            </Link>
-                        </div>
+            <section className="home-closing" aria-labelledby="home-closing-title">
+                <Scene name="walnut-reading-nook" />
+                <div className="home-closing-inner store-wrap">
+                    <h2 id="home-closing-title">Begin your<br /><em>project.</em></h2>
+                    <p className="home-scene-description">Tell us which finishes you like and<br className="hero-break" /> how many sheets you need.</p>
+                    <div className="home-actions">
+                        <Link to="/request-quote" className="home-primary">Request a quote <ArrowRight size={21} /></Link>
+                        <Link to="/contact" className="editorial-link">Contact us</Link>
                     </div>
                 </div>
             </section>
-
-            {/* Why Choose Us */}
-            <section className="why-us-section section">
-                <div className="container">
-                    <div className="section-header text-center">
-                        <h2>Why Homelia</h2>
-                        <p>Your trusted partner for premium surfaces</p>
-                    </div>
-                    <div className="why-us-grid">
-                        <div className="why-us-card">
-                            <div className="why-us-icon">
-                                <CheckCircle2 size={24} />
-                            </div>
-                            <h3>Authorized Partner</h3>
-                            <p>Official distributor with manufacturer warranty and genuine products.</p>
-                        </div>
-                        <div className="why-us-card">
-                            <div className="why-us-icon">
-                                <TrendingUp size={24} />
-                            </div>
-                            <h3>Competitive Pricing</h3>
-                            <p>Best-in-market rates for bulk orders with special dealer pricing.</p>
-                        </div>
-                        <div className="why-us-card">
-                            <div className="why-us-icon">
-                                <Users size={24} />
-                            </div>
-                            <h3>Expert Support</h3>
-                            <p>Dedicated account managers and technical guidance for your projects.</p>
-                        </div>
-                        <div className="why-us-card">
-                            <div className="why-us-icon">
-                                <Building2 size={24} />
-                            </div>
-                            <h3>GST Compliant</h3>
-                            <p>Proper documentation with seamless B2B transactions.</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-
-            {/* Testimonials */}
-            <section className="testimonials-section section">
-                <div className="container">
-                    <div className="section-header text-center">
-                        <h2>Client Stories</h2>
-                        <p>Trusted by architects, designers, and businesses across India</p>
-                    </div>
-                    <div className="testimonials-grid">
-                        <div className="testimonial-card">
-                            <div className="testimonial-stars">
-                                {[...Array(5)].map((_, i) => (
-                                    <Star key={i} size={16} />
-                                ))}
-                            </div>
-                            <p className="testimonial-text">
-                                "The quality is exceptional. Their curated collection made our selection process effortless, and the bulk pricing is unmatched."
-                            </p>
-                            <div className="testimonial-author">
-                                <div className="author-avatar">RK</div>
-                                <div className="author-info">
-                                    <strong>Rajesh Kumar</strong>
-                                    <span>Interior Designer, Mumbai</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="testimonial-card">
-                            <div className="testimonial-stars">
-                                {[...Array(5)].map((_, i) => (
-                                    <Star key={i} size={16} />
-                                ))}
-                            </div>
-                            <p className="testimonial-text">
-                                "Two years of consistent quality and service. The sample service is fantastic—clients love seeing the actual textures."
-                            </p>
-                            <div className="testimonial-author">
-                                <div className="author-avatar">PS</div>
-                                <div className="author-info">
-                                    <strong>Priya Sharma</strong>
-                                    <span>Architect, Delhi</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="testimonial-card">
-                            <div className="testimonial-stars">
-                                {[...Array(5)].map((_, i) => (
-                                    <Star key={i} size={16} />
-                                ))}
-                            </div>
-                            <p className="testimonial-text">
-                                "Quick delivery and genuine products. The quote system saves considerable time on large commercial projects."
-                            </p>
-                            <div className="testimonial-author">
-                                <div className="author-avatar">AM</div>
-                                <div className="author-info">
-                                    <strong>Amit Mehta</strong>
-                                    <span>Contractor, Bangalore</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* CTA Section */}
-            <section className="cta-section">
-                <div className="container">
-                    <div className="cta-card">
-                        <div className="cta-content">
-                            <h2>Begin Your Project</h2>
-                            <p>Connect with our team for bulk orders, dealer pricing, or project consultations.</p>
-                            <div className="cta-buttons">
-                                <Link to="/request-quote" className="btn btn-accent btn-lg">
-                                    Request Quote
-                                </Link>
-                                <Link to="/contact" className="btn btn-outline btn-lg">
-                                    Contact Us
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Expandable Brands Modal */}
-            <ExpandableBrands isOpen={showBrands} onClose={() => setShowBrands(false)} />
         </div>
     );
-};
+}
 
 export default Home;

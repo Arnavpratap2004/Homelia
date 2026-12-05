@@ -9,6 +9,7 @@ export interface CartItem {
     quantity: number;
     color: string;
     image?: string;
+    moq?: number;
 }
 
 interface CartContextType {
@@ -60,7 +61,7 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     // Add to cart
     const addToCart = (newItem: Omit<CartItem, 'quantity'> & { quantity?: number }) => {
-        const quantity = newItem.quantity || 1;
+        const quantity = Math.max(newItem.moq || 1, newItem.quantity || 1);
 
         setItems(currentItems => {
             const existingIndex = currentItems.findIndex(item => item.productId === newItem.productId);
@@ -95,7 +96,7 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setItems(currentItems =>
             currentItems.map(item =>
                 item.productId === productId
-                    ? { ...item, quantity }
+                    ? { ...item, quantity: Math.max(item.moq || 1, quantity) }
                     : item
             )
         );

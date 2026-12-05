@@ -1,215 +1,132 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-    Trash2,
-    Plus,
-    Minus,
-    ShoppingBag,
-    ArrowRight,
-    ChevronRight,
-    Truck,
-    Shield,
-    CreditCard
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Heart, Minus, Plus, Trash2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { products, formatPrice } from '../data/products';
+import { formatPrice, products } from '../data/products';
+import { editorialImage, highPriority, textureGroups, wishlistPath } from '../data/storefront';
+import './Basket.css';
 import './Cart.css';
 
-const Cart = () => {
-    const { items, updateQuantity, removeFromCart, subtotal } = useCart();
+function CartBreadcrumb() {
+    return <nav className="basket-crumb" aria-label="Breadcrumb"><Link to="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">Cart</span></nav>;
+}
 
-    const getProduct = (id: string) => products.find(p => p.id === id);
+export default function Cart() {
+    const { items, itemCount, updateQuantity, removeFromCart, subtotal } = useCart();
+    const [announcement, setAnnouncement] = useState('');
+    const heading = useRef<HTMLHeadingElement>(null);
+    const itemsList = useRef<HTMLUListElement>(null);
+    const nextFocus = useRef<number | null>(null);
+    const gstAmount = subtotal * .18;
 
-    const handleUpdateQuantity = (productId: string, change: number) => {
-        const item = items.find(i => i.productId === productId);
-        const product = getProduct(productId);
-        if (!item || !product) return;
-
-        const newQty = Math.max(product.moq || 1, item.quantity + change);
-        updateQuantity(productId, newQty);
-    };
-
-    const gstRate = 0.18;
-    const gstAmount = subtotal * gstRate;
-    const total = subtotal + gstAmount;
-
-    if (items.length === 0) {
-        return (
-            <div className="cart-empty-page">
-                <div className="container">
-                    <div className="empty-cart-card card">
-                        <ShoppingBag size={64} />
-                        <h1>Your Cart is Empty</h1>
-                        <p>Browse our laminate collection and add products to your cart.</p>
-                        <Link to="/catalog" className="btn btn-primary btn-lg">
-                            Browse Catalog <ArrowRight size={18} />
-                        </Link>
-                    </div>
-                </div>
-            </div>
-        );
-    }
+    useEffect(() => {
+        if (nextFocus.current === null) return;
+        const controls = itemsList.current?.querySelectorAll<HTMLButtonElement>('button.basket-remove');
+        const next = controls?.[Math.min(nextFocus.current, controls.length - 1)] ?? heading.current;
+        next?.focus();
+        nextFocus.current = null;
+    }, [items]);
 
     return (
-        <div className="cart-page">
-            {/* Header */}
-            <div className="cart-header">
-                <div className="container">
-                    <div className="breadcrumb">
-                        <Link to="/">Home</Link>
-                        <ChevronRight size={14} />
-                        <span>Cart</span>
-                    </div>
-                    <h1>Shopping Cart</h1>
-                    <p>{items.length} {items.length === 1 ? 'item' : 'items'} in your cart</p>
-                </div>
-            </div>
-
-            <div className="container">
-                <div className="cart-layout">
-                    {/* Cart Items */}
-                    <div className="cart-items-container">
-                        <div className="cart-table card">
-                            <div className="cart-table-header">
-                                <span className="col-product">Product</span>
-                                <span className="col-price">Price</span>
-                                <span className="col-quantity">Quantity</span>
-                                <span className="col-total">Total</span>
-                                <span className="col-action"></span>
+        <div className="basket-page">
+            <p className="sr-only" role="status">{announcement}</p>
+            {!items.length ? (
+                <div className="basket-empty">
+                    <section className="basket-empty-opening" aria-labelledby="cart-title">
+                        <div className="basket-empty-copy">
+                            <CartBreadcrumb />
+                            <div className="basket-empty-intro">
+                                <h1 id="cart-title" tabIndex={-1} ref={heading}>Your cart is <span>empty.</span></h1>
+                                <p>Explore woodgrains, solids and stone finishes for your project.</p>
+                                <Link to="/catalog" className="basket-cta basket-cta--primary">Browse laminates <ArrowRight size={22} aria-hidden="true" /></Link>
+                                <Link to={wishlistPath} className="basket-saved-link"><Heart size={22} aria-hidden="true" /><span>View saved finishes</span></Link>
                             </div>
-                            <div className="cart-items-list">
-                                {items.map(item => {
-                                    const product = getProduct(item.productId);
-                                    const itemTotal = item.price * item.quantity;
-
+                        </div>
+                        <div className="basket-empty-photo"><img src={editorialImage('basket/cart-samples')} alt="Walnut, oak, burgundy and stone laminate samples on a sunlit table" width="958" height="589" {...highPriority} /></div>
+                    </section>
+                    <section className="basket-wrap basket-shop-finishes" aria-labelledby="cart-finishes">
+                        <h2 id="cart-finishes">Shop by finish</h2>
+                        <ul>{textureGroups.map(group => (
+                            <li key={group.id}><Link to={`/catalog?texture=${group.id}`}>
+                                <img src={editorialImage(`basket/${group.id}`)} alt="" width="96" height="79" />
+                                <span>{group.label}</span><ArrowRight size={23} aria-hidden="true" />
+                            </Link></li>
+                        ))}</ul>
+                    </section>
+                </div>
+            ) : (
+                <div className="basket-wrap basket-filled">
+                    <CartBreadcrumb />
+                    <div className="basket-title">
+                        <h1 tabIndex={-1} id="cart-title" ref={heading}>Your cart</h1>
+                        <p>{items.length} {items.length === 1 ? 'finish' : 'finishes'} · {itemCount} {itemCount === 1 ? 'sheet' : 'sheets'}</p>
+                    </div>
+                    <div className="basket-filled-layout">
+                        <section aria-labelledby="basket-items-heading">
+                            <h2 id="basket-items-heading" className="sr-only">Cart items</h2>
+                            <div className="basket-item-head" aria-hidden="true"><span>Laminate</span><span>Quantity</span><span>Line total</span></div>
+                            <ul className="basket-items" ref={itemsList}>
+                                {items.map((item, index) => {
+                                    const known = products.find(product => product.sku === item.sku);
+                                    const minimum = item.moq || known?.moq || 1;
+                                    const image = item.image && !item.image.startsWith('/images/products/') ? item.image : known?.images[0];
+                                    const changeQuantity = (step: number) => {
+                                        const quantity = Math.max(minimum, item.quantity + step);
+                                        updateQuantity(item.productId, quantity);
+                                        setAnnouncement(`${item.name}: ${quantity} ${quantity === 1 ? 'sheet' : 'sheets'}.`);
+                                    };
                                     return (
-                                        <div key={item.productId} className="cart-item">
-                                            <div className="col-product">
-                                                <div
-                                                    className="item-image"
-                                                    style={{ background: item.color || product?.colors[0] || '#e5e5e5' }}
-                                                />
-                                                <div className="item-details">
-                                                    <Link to={`/product/${item.productId}`} className="item-name">
-                                                        {item.name}
-                                                    </Link>
-                                                    <span className="item-sku">SKU: {item.sku}</span>
-                                                    {product && (
-                                                        <span className="item-specs">
-                                                            {product.finish} • {product.thickness} • {product.sheetSize} ft
-                                                        </span>
-                                                    )}
+                                        <li className="basket-item" key={item.productId}>
+                                            <div className="basket-item-product">
+                                                <Link to={`/product/${item.productId}`} className="basket-item-image" style={{ backgroundColor: item.color || known?.colors[0] }} aria-label={`View ${item.name}`}>
+                                                    {image && !image.startsWith('/images/products/') && <img src={image} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}
+                                                </Link>
+                                                <div>
+                                                    <h3><Link to={`/product/${item.productId}`}>{item.name}</Link></h3>
+                                                    <p>{item.sku}</p>
+                                                    <p>{formatPrice(item.price)} / sheet</p>
                                                 </div>
                                             </div>
-                                            <div className="col-price">
-                                                <span className="price-label">Price:</span>
-                                                <span>{formatPrice(item.price)}</span>
-                                            </div>
-                                            <div className="col-quantity">
-                                                <span className="qty-label">Qty:</span>
-                                                <div className="quantity-control">
-                                                    <button
-                                                        onClick={() => handleUpdateQuantity(item.productId, -1)}
-                                                        disabled={item.quantity <= (product?.moq || 1)}
-                                                    >
-                                                        <Minus size={16} />
-                                                    </button>
+                                            <div className="basket-item-qty">
+                                                <div className="basket-stepper" role="group" aria-label={`${item.name} quantity`}>
+                                                    <button type="button" onClick={() => changeQuantity(-1)} aria-label={`Decrease ${item.name} quantity`} disabled={item.quantity <= minimum}><Minus size={16} aria-hidden="true" /></button>
                                                     <span>{item.quantity}</span>
-                                                    <button onClick={() => handleUpdateQuantity(item.productId, 1)}>
-                                                        <Plus size={16} />
-                                                    </button>
+                                                    <button type="button" onClick={() => changeQuantity(1)} aria-label={`Increase ${item.name} quantity`}><Plus size={16} aria-hidden="true" /></button>
                                                 </div>
-                                                {product && <span className="moq-hint">Min: {product.moq}</span>}
+                                                <span>Minimum {minimum} {minimum === 1 ? 'sheet' : 'sheets'}</span>
                                             </div>
-                                            <div className="col-total">
-                                                <span className="total-label">Total:</span>
-                                                <span className="item-total">{formatPrice(itemTotal)}</span>
+                                            <div className="basket-item-total">
+                                                <span className="sr-only">Line total: </span><strong>{formatPrice(item.price * item.quantity)}</strong>
+                                                <button type="button" className="basket-remove" onClick={() => {
+                                                    nextFocus.current = index;
+                                                    removeFromCart(item.productId);
+                                                    setAnnouncement(`${item.name} removed from your cart.`);
+                                                }} aria-label={`Remove ${item.name}`}><Trash2 size={18} aria-hidden="true" /></button>
                                             </div>
-                                            <div className="col-action">
-                                                <button
-                                                    className="remove-btn"
-                                                    onClick={() => removeFromCart(item.productId)}
-                                                    aria-label="Remove item"
-                                                >
-                                                    <Trash2 size={18} />
-                                                </button>
-                                            </div>
-                                        </div>
+                                        </li>
                                     );
                                 })}
+                            </ul>
+                            <div className="basket-filled-links">
+                                <Link to="/catalog" className="basket-text-link"><ArrowLeft size={18} aria-hidden="true" /> Continue shopping</Link>
+                                <Link to={wishlistPath} className="basket-text-link"><Heart size={18} aria-hidden="true" /> View saved finishes</Link>
                             </div>
-                        </div>
-
-                        <div className="cart-actions">
-                            <Link to="/catalog" className="btn btn-outline">
-                                Continue Shopping
-                            </Link>
-                        </div>
+                        </section>
+                        <aside className="basket-order" aria-labelledby="basket-summary-heading">
+                            <h2 id="basket-summary-heading">Order summary</h2>
+                            <dl>
+                                <div><dt>Subtotal</dt><dd>{formatPrice(subtotal)}</dd></div>
+                                <div><dt>GST (18%)</dt><dd>{formatPrice(gstAmount)}</dd></div>
+                                <div><dt>Shipping</dt><dd>Calculated at checkout</dd></div>
+                                <div className="basket-order-total"><dt>Total before shipping</dt><dd>{formatPrice(subtotal + gstAmount)}</dd></div>
+                            </dl>
+                            <Link to="/checkout" className="basket-cta basket-cta--primary">Proceed to checkout <ArrowRight size={20} aria-hidden="true" /></Link>
+                            <p className="basket-order-note">No payment is taken online.</p>
+                            <div className="basket-trade"><h3>Ordering in bulk?</h3><Link className="basket-text-link" to="/request-quote">Request a quote <ArrowRight size={18} aria-hidden="true" /></Link></div>
+                        </aside>
                     </div>
-
-                    {/* Order Summary */}
-                    <aside className="cart-summary">
-                        <div className="summary-card card">
-                            <h2>Order Summary</h2>
-
-                            <div className="summary-rows">
-                                <div className="summary-row">
-                                    <span>Subtotal</span>
-                                    <span>{formatPrice(subtotal)}</span>
-                                </div>
-                                <div className="summary-row">
-                                    <span>GST (18%)</span>
-                                    <span>{formatPrice(gstAmount)}</span>
-                                </div>
-                                <div className="summary-row">
-                                    <span>Shipping</span>
-                                    <span className="shipping-tbd">Calculated at checkout</span>
-                                </div>
-                                <div className="summary-row total">
-                                    <span>Total</span>
-                                    <span>{formatPrice(total)}</span>
-                                </div>
-                            </div>
-
-                            <Link to="/checkout" className="btn btn-primary btn-lg checkout-btn">
-                                Proceed to Checkout <ArrowRight size={18} />
-                            </Link>
-
-                            <div className="summary-trust">
-                                <div className="trust-item">
-                                    <Truck size={16} />
-                                    <span>Pan-India Delivery</span>
-                                </div>
-                                <div className="trust-item">
-                                    <Shield size={16} />
-                                    <span>Secure Checkout</span>
-                                </div>
-                                <div className="trust-item">
-                                    <CreditCard size={16} />
-                                    <span>GST Invoice</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="promo-card card">
-                            <h3>Have a Promo Code?</h3>
-                            <div className="promo-input">
-                                <input type="text" placeholder="Enter code" className="input" />
-                                <button className="btn btn-outline">Apply</button>
-                            </div>
-                        </div>
-
-                        <div className="bulk-card card">
-                            <h3>Need a Bulk Quote?</h3>
-                            <p>For orders above 100 sheets, get special pricing.</p>
-                            <Link to="/request-quote" className="btn btn-accent">
-                                Request Quote
-                            </Link>
-                        </div>
-                    </aside>
                 </div>
-            </div>
+            )}
         </div>
     );
-};
-
-export default Cart;
+}

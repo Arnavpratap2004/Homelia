@@ -1,0 +1,37 @@
+.basket-page, .wishlist-page {
+    --basket-inset: max(var(--store-gutter), calc((100vw - var(--store-width)) / 2 + var(--store-gutter)));
+    --basket-line: #b59a78;
+    --basket-muted: #62534b;
+    --basket-wine: #681d23;
+    background: var(--store-paper);
+    color: var(--store-ink);
+}
+.basket-wrap {
+    width: var(--store-content-width);
+    margin-inline: auto;
+}
+.basket-crumb { display: flex; align-items: center; gap: .55rem; font: 400 .8125rem/1.4 var(--font-sans); }
+.basket-crumb [aria-hidden] { color: #887054; }
+.basket-crumb a:hover { text-decoration: underline; }
+.basket-page svg, .wishlist-page svg { flex: none; stroke-width: 1.5; }
+:is(.basket-page, .wishlist-page) :is(a, button, input, select):focus-visible { outline: 2px solid var(--basket-wine); outline-offset: 3px; }
+.basket-cta, .basket-text-link {
+    width: fit-content;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: .6em;
+    min-height: 44px;
+    color: var(--basket-wine);
+    font: 600 clamp(1.0625rem, 1.2vw, 1.1875rem)/1.2 var(--font-heading);
+    transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+.basket-cta { min-height: 48px; padding: .75rem 1.75rem; border: 1px solid currentColor; border-radius: 0; background: transparent; text-align: center; cursor: pointer; font: 600 .75rem/1.2 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; }
+.basket-cta:hover { background: #eee2d9; }
+.basket-cta--primary { color: #fffaf4; background: var(--basket-wine); border-color: var(--basket-wine); }
+.basket-cta--primary:hover { color: #fffaf4; background: #501319; }
+.basket-text-link:hover { text-decoration: underline; text-underline-offset: .18em; }
+.app:has(.basket-page, .wishlist-page) .store-trust > ul { border-top: 1px solid var(--store-line); width: var(--store-content-width); max-width: none; padding-inline: 0; }
+.app:has(.basket-empty) { --basket-trust-height: clamp(4.25rem, 5.2vw, 5.15rem); }
+.app:has(.basket-empty) .store-trust ul { min-height: var(--basket-trust-height); }
+.app:has(.wishlist-page) .store-trust ul { padding-block: clamp(.55rem, 1vw, .82rem); }

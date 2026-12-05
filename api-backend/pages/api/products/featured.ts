@@ -12,7 +12,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const products = await prisma.product.findMany({
       where: { isFeatured: true, isActive: true },
       take: limit,
-      select: { id: true, name: true, productCode: true, brand: true, category: true, price: true, images: true, colors: true },
+      select: {
+        id: true, name: true, productCode: true, brand: true, category: true, finish: true, texture: true,
+        price: true, isPriceOnRequest: true, moq: true, stockQuantity: true, images: true, colors: true,
+        isFeatured: true, isBestseller: true,
+      },
     });
     res.json({ success: true, data: products });
   } catch (err) {

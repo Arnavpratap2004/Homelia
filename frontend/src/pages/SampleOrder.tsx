@@ -1,5 +1,9 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { productsApi } from '../api';
+import { sendInquiry } from '../api/inquiries';
+import { ProductImage } from '../components/ProductCard';
+import { storefrontProduct } from '../data/storefront';
 import {
     Package,
     ChevronRight,
@@ -9,7 +13,7 @@ import {
     CheckCircle2,
     Truck
 } from 'lucide-react';
-import { products } from '../data/products';
+import { products, getProductById, type Product } from '../data/products';
 import './SampleOrder.css';
 
 interface SampleItem {
@@ -18,11 +22,33 @@ interface SampleItem {
 }
 
 const SampleOrder = () => {
-    const [selectedSamples, setSelectedSamples] = useState<SampleItem[]>([]);
+    const [params] = useSearchParams();
+    const requestedId = params.get('product') || '';
+    const [requestedProduct, setRequestedProduct] = useState<Product | undefined>(() => getProductById(requestedId));
+    const [selectedSamples, setSelectedSamples] = useState<SampleItem[]>(() => getProductById(requestedId) ? [{ productId: requestedId, quantity: 1 }] : []);
     const [submitted, setSubmitted] = useState(false);
+    const [sending, setSending] = useState(false);
+    const [error, setError] = useState('');
     const maxSamplesPerProduct = 2;
     const maxTotalSamples = 10;
-    const sampleProducts = products.slice(0, 8);
+    const sampleProducts = requestedProduct
+        ? [requestedProduct, ...products.filter(product => product.id !== requestedProduct.id).slice(0, 7)]
+        : products.slice(0, 8);
+
+    useEffect(() => {
+        if (!requestedId || getProductById(requestedId)) return;
+        let cancelled = false;
+        productsApi.getById(requestedId).then(response => {
+            const product = storefrontProduct(response.data);
+            if (!cancelled && response.success && product) {
+                setRequestedProduct(product);
+                setSelectedSamples(items => !items.some(item => item.productId === product.id)
+                    && items.reduce((total, item) => total + item.quantity, 0) < maxTotalSamples
+                    ? [{ productId: product.id, quantity: 1 }, ...items] : items);
+            }
+        }).catch(() => { if (!cancelled) setError('Could not load the requested finish. Choose a sample below or contact us.'); });
+        return () => { cancelled = true; };
+    }, [requestedId]);
 
     const getSampleCount = (productId: string) => {
         return selectedSamples.find(s => s.productId === productId)?.quantity || 0;
@@ -65,9 +91,32 @@ const SampleOrder = () => {
 
     const clearSamples = () => setSelectedSamples([]);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setSubmitted(true);
+        if (sending || !selectedSamples.length) return;
+        const details = new FormData(e.currentTarget);
+        const email = String(details.get('email') || '');
+        const finishes = selectedSamples.map(item => {
+            const product = sampleProducts.find(p => p.id === item.productId);
+            return `${item.quantity} × ${product?.name} (${product?.sku})`;
+        }).join('\n');
+        setSending(true);
+        setError('');
+        try {
+            await sendInquiry({
+                subject: 'Homelia sample request',
+                name: String(details.get('name') || ''),
+                phone: String(details.get('phone') || ''),
+                email,
+                replyto: email,
+                message: `Requested samples:\n${finishes}\n\nDelivery address:\n${details.get('address')}`,
+            });
+            setSubmitted(true);
+        } catch {
+            setError('We could not send your sample request. Please try again or contact us.');
+        } finally {
+            setSending(false);
+        }
     };
 
     if (submitted) {
@@ -78,15 +127,11 @@ const SampleOrder = () => {
                         <div className="success-icon">
                             <CheckCircle2 size={64} />
                         </div>
-                        <h1>Sample Order Placed!</h1>
-                        <p>Your sample request has been submitted. We'll ship your samples within 2-3 business days.</p>
+                        <h1>Sample request sent</h1>
+                        <p>Our team will be in touch to confirm availability, delivery, and shipping charges.</p>
                         <div className="success-details">
                             <div className="detail-item">
-                                <span>Order ID:</span>
-                                <strong>SMP-{Date.now().toString().slice(-8)}</strong>
-                            </div>
-                            <div className="detail-item">
-                                <span>Samples Ordered:</span>
+                                <span>Samples requested:</span>
                                 <strong>{getTotalSamples()} samples</strong>
                             </div>
                         </div>
@@ -134,9 +179,8 @@ const SampleOrder = () => {
                                             className="sample-swatch"
                                             style={{ background: product.colors[0] }}
                                         >
-                                            <div className="brand-tag" style={{
-                                                background: product.brand === 'durian' ? '#2563EB' : '#DC2626'
-                                            }}>
+                                            <ProductImage product={product} className="sample-finish-photo" />
+                                            <div className="brand-tag">
                                                 {product.brand === 'durian' ? 'Durian' : 'Rockstar'}
                                             </div>
                                         </div>
@@ -189,11 +233,12 @@ const SampleOrder = () => {
                                 )}
                             </div>
 
+                            {error && <p role="alert" className="sample-submit-error">{error}</p>}
                             {selectedSamples.length > 0 ? (
                                 <>
                                     <div className="cart-items">
                                         {selectedSamples.map(item => {
-                                            const product = products.find(p => p.id === item.productId);
+                                            const product = sampleProducts.find(p => p.id === item.productId);
                                             if (!product) return null;
                                             return (
                                                 <div key={item.productId} className="cart-item">
@@ -237,24 +282,24 @@ const SampleOrder = () => {
 
                                     <form onSubmit={handleSubmit} className="checkout-form">
                                         <div className="input-group">
-                                            <label className="input-label">Full Name *</label>
-                                            <input type="text" className="input" required placeholder="Your name" />
+                                            <label className="input-label" htmlFor="sample-name">Full Name *</label>
+                                            <input id="sample-name" name="name" type="text" className="input" required placeholder="Your name" />
                                         </div>
                                         <div className="input-group">
-                                            <label className="input-label">Phone *</label>
-                                            <input type="tel" className="input" required placeholder="+91 98765 43210" />
+                                            <label className="input-label" htmlFor="sample-phone">Phone *</label>
+                                            <input id="sample-phone" name="phone" type="tel" className="input" required placeholder="+91 98765 43210" />
                                         </div>
                                         <div className="input-group">
-                                            <label className="input-label">Email *</label>
-                                            <input type="email" className="input" required placeholder="your@email.com" />
+                                            <label className="input-label" htmlFor="sample-email">Email *</label>
+                                            <input id="sample-email" name="email" type="email" className="input" required placeholder="your@email.com" />
                                         </div>
                                         <div className="input-group">
-                                            <label className="input-label">Shipping Address *</label>
-                                            <textarea className="input textarea" required placeholder="Complete address with PIN code" rows={3} />
+                                            <label className="input-label" htmlFor="sample-address">Shipping Address *</label>
+                                            <textarea id="sample-address" name="address" className="input textarea" required placeholder="Complete address with PIN code" rows={3} />
                                         </div>
-                                        <button type="submit" className="btn btn-primary btn-lg order-btn">
+                                        <button type="submit" className="btn btn-primary btn-lg order-btn" disabled={sending}>
                                             <Truck size={18} />
-                                            Order Samples - ₹99
+                                            {sending ? 'Sending…' : 'Send sample request'}
                                         </button>
                                     </form>
                                 </>

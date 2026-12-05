@@ -70,6 +70,7 @@ export interface ApiResponse<T> {
     success: boolean;
     message?: string;
     data?: T;
+    pagination?: { hasNext: boolean };
     errors?: Array<{ field: string; message: string }>;
 }
 
