@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Download, FileText, Heart, Package, Plus, Settings, type LucideIcon } from 'lucide-react';
+import { AlertCircle, ArrowRight, Download, FileText, Heart, Package, Plus, Settings, type LucideIcon } from 'lucide-react';
 import { authApi, invoicesApi, ordersApi, quotesApi } from '../api';
 import { ProductImage } from '../components/ProductCard';
-import { ConfirmDialog, Drawer, PortalShell, Status, Toast, formatDate, toList, useToast, type PortalNavItem } from '../components/portal/PortalShell';
+import { ConvertQuoteDialog, Drawer, PortalShell, initialDeliveryAddress, type DeliveryAddress, Status, Toast, formatDate, toList, useToast, type PortalNavItem } from '../components/portal/PortalShell';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useSaved } from '../context/SavedContext';
 import { finishOptions, formatPrice, type Product } from '../data/products';
+import { formatAddress, invoiceDocument, openPrintable } from '../data/invoice';
 import './Dashboard.css';
 
 type Tab = 'orders' | 'quotes' | 'invoices' | 'saved' | 'profile';
@@ -28,51 +29,17 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 const statusLabel = (status: string) => status.charAt(0) + status.slice(1).toLowerCase();
 const finishLabel = (finish: Product['finish']) => finishOptions.find(option => option.value === finish)?.label ?? finish;
 
-function formatAddress(address: unknown) {
-    if (!address) return '';
-    if (typeof address === 'string') return address;
-    const a = address as Record<string, unknown>;
-    return [a.street || a.line1 || a.address, a.line2, a.city, a.state, a.pincode || a.zip].filter(Boolean).join(', ');
-}
-
-const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
-
-// Printable invoice built from the stored invoice record, so tax figures match what was issued
-function invoiceDocument(invoice: any) {
-    const rupees = (value: unknown) => `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    const items: any[] = invoice.order?.items || [];
-    const title = invoice.invoiceType === 'PROFORMA' ? 'Proforma invoice' : 'Tax invoice';
-    const taxRows = [
-        ['CGST', invoice.cgst], ['SGST', invoice.sgst], ['IGST', invoice.igst],
-        ['Freight', invoice.freightCharges], ['Discount', invoice.discount],
-    ].filter(([, value]) => Number(value) > 0)
-        .map(([label, value]) => `<tr><td>${label}</td><td class="r">${label === 'Discount' ? '−' : ''}${rupees(value)}</td></tr>`).join('');
-    return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)} ${escapeHtml(invoice.invoiceNumber)}</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}body{max-width:800px;margin:0 auto;padding:40px;color:#241913;font:14px/1.5 'Segoe UI',Arial,sans-serif}
-header{display:flex;justify-content:space-between;gap:24px;padding-bottom:20px;border-bottom:2px solid #6b2228}
-.brand{font:600 28px Georgia,serif}.brand small{display:block;color:#6b5f57;font:12px 'Segoe UI',Arial,sans-serif}
-h1{color:#6b2228;font-size:22px;text-align:right}header p{text-align:right;color:#6b5f57}
-.parties{display:flex;gap:32px;margin:28px 0}.parties div{flex:1}h2{margin-bottom:6px;color:#6b2228;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
-table{width:100%;border-collapse:collapse;margin-bottom:24px}th{padding:10px;background:#f0e6d9;font-size:12px;text-align:left}td{padding:10px;border-bottom:1px solid #e8dccb}
-.r{text-align:right}.totals{width:320px;margin-left:auto}.totals td{border:0;padding:6px 10px}.grand td{border-top:2px solid #241913;font-size:16px;font-weight:700}
-.words{padding:12px 14px;background:#f7f2eb}footer{margin-top:36px;color:#6b5f57;font-size:12px;text-align:center}
-.print{display:block;margin:28px auto 0;padding:12px 28px;border:0;border-radius:4px;background:#6b2228;color:#fff;font-size:14px;cursor:pointer}
-@media print{body{padding:16px}.print{display:none}}
-</style></head><body>
-<header><div class="brand">Homelia<small>Premium laminates</small></div><div><h1>${escapeHtml(title)}</h1><p>No. ${escapeHtml(invoice.invoiceNumber)}<br>Date ${escapeHtml(formatDate(invoice.issuedAt))}${invoice.order?.orderNumber ? `<br>Order ${escapeHtml(invoice.order.orderNumber)}` : ''}</p></div></header>
-<div class="parties">
-<div><h2>Sold by</h2><strong>Homelia Laminates</strong><p>${escapeHtml(formatAddress(invoice.sellerAddress))}</p><p>GSTIN ${escapeHtml(invoice.sellerGstin)}</p></div>
-<div><h2>Bill to</h2><strong>${escapeHtml(invoice.buyerName)}</strong><p>${escapeHtml(formatAddress(invoice.buyerAddress))}</p>${invoice.buyerGstin ? `<p>GSTIN ${escapeHtml(invoice.buyerGstin)}</p>` : ''}</div>
-</div>
-<table><thead><tr><th>#</th><th>Product</th><th>HSN</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Tax</th><th class="r">Amount</th></tr></thead><tbody>
-${items.map((item, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(item.product?.name || 'Product')}</td><td>${escapeHtml(item.product?.hsnCode || '')}</td><td class="r">${escapeHtml(item.quantity)}</td><td class="r">${rupees(item.unitPrice)}</td><td class="r">${rupees(item.taxAmount)}</td><td class="r">${rupees(item.totalPrice)}</td></tr>`).join('')}
-</tbody></table>
-<table class="totals"><tr><td>Subtotal</td><td class="r">${rupees(invoice.subtotal)}</td></tr>${taxRows}<tr class="grand"><td>Total</td><td class="r">${rupees(invoice.totalAmount)}</td></tr></table>
-${invoice.amountInWords ? `<p class="words"><strong>Amount in words:</strong> ${escapeHtml(invoice.amountInWords)}</p>` : ''}
-<footer><p>This is a computer-generated invoice and does not need a signature.</p><p>Homelia Laminates · prabhatkumarbxr@gmail.com · +91 98352 68202</p></footer>
-<button class="print" onclick="window.print()">Print or save as PDF</button>
-</body></html>`;
+function LoadError({ what, onRetry }: { what: string; onRetry: () => void }) {
+    return (
+        <section className="biz-empty" role="alert">
+            <span className="biz-empty-icon"><AlertCircle aria-hidden="true" /></span>
+            <div>
+                <h2>Couldn’t load {what}</h2>
+                <p>Check your connection and try again.</p>
+                <button type="button" className="biz-link biz-link--lg" onClick={onRetry}>Try again <ArrowRight aria-hidden="true" /></button>
+            </div>
+        </section>
+    );
 }
 
 function EmptyState({ icon: Icon, title, text, action }: { icon: LucideIcon; title: string; text: string; action: ReactNode }) {
@@ -98,12 +65,14 @@ const Dashboard = () => {
     const [activeTab, setActiveTab] = useState<Tab>('orders');
     const [panel, setPanel] = useState<Panel>(null);
     const [confirmQuote, setConfirmQuote] = useState<any>(null);
+    const [convertError, setConvertError] = useState<string | null>(null);
     const [isConverting, setIsConverting] = useState(false);
 
     const [orders, setOrders] = useState<any[]>([]);
     const [quotes, setQuotes] = useState<any[]>([]);
     const [invoices, setInvoices] = useState<any[]>([]);
     const [loading, setLoading] = useState({ orders: true, quotes: true, invoices: true });
+    const [loadError, setLoadError] = useState<Record<'orders' | 'quotes' | 'invoices', boolean>>({ orders: false, quotes: false, invoices: false });
     const [statusFilter, setStatusFilter] = useState('');
 
     // Full order records (items with product ids, tax, invoices) are loaded on demand
@@ -118,11 +87,13 @@ const Dashboard = () => {
 
     const load = async (key: 'orders' | 'quotes' | 'invoices', request: () => Promise<{ success: boolean; data?: unknown }>, set: (rows: any[]) => void) => {
         setLoading(current => ({ ...current, [key]: true }));
+        setLoadError(current => ({ ...current, [key]: false }));
         try {
             const response = await request();
             if (response.success) set(toList(response.data));
-        } catch (error) {
-            console.error(`Error fetching ${key}:`, error);
+        } catch {
+            // Shown as a retry message rather than an empty list
+            setLoadError(current => ({ ...current, [key]: true }));
         } finally {
             setLoading(current => ({ ...current, [key]: false }));
         }
@@ -201,45 +172,35 @@ const Dashboard = () => {
     };
 
     const downloadInvoice = async (invoiceId: string) => {
-        // Open the window before the request so pop-up blockers treat it as a click
-        const win = window.open('', '_blank');
-        if (!win) return notify('Allow pop-ups for this site to view the invoice.', 'error');
-        win.document.write('<p style="font:16px sans-serif;padding:40px">Loading invoice…</p>');
         try {
-            const response = await invoicesApi.getById(invoiceId);
-            if (!response.success || !response.data) throw new Error(response.message);
-            win.document.open();
-            win.document.write(invoiceDocument(response.data));
-            win.document.close();
+            await openPrintable(async () => {
+                const response = await invoicesApi.getById(invoiceId);
+                if (!response.success || !response.data) throw new Error(response.message || 'Could not load this invoice.');
+                return invoiceDocument(response.data);
+            });
         } catch (error) {
-            console.error('Error loading invoice:', error);
-            win.close();
-            notify('Could not load this invoice. Please try again.', 'error');
+            notify(error instanceof Error && error.message.startsWith('Allow pop-ups') ? error.message : 'Could not load this invoice. Please try again.', 'error');
         }
     };
 
-    const executeConversion = async () => {
+    const executeConversion = async (address: DeliveryAddress) => {
         if (!confirmQuote) return;
         setIsConverting(true);
-        const fallback = { street: 'Refer to profile', city: 'Refer to profile', state: 'Refer to profile', zip: '000000' };
+        setConvertError(null);
         try {
-            const response = await quotesApi.convertToOrder(confirmQuote.id, {
-                shippingAddress: user?.shippingAddress || fallback,
-                billingAddress: user?.billingAddress || fallback,
+            // Bill to the same address unless the profile already holds a separate billing address
+            await quotesApi.convertToOrder(confirmQuote.id, {
+                shippingAddress: address,
+                billingAddress: user?.billingAddress && typeof user.billingAddress === 'object' ? user.billingAddress : address,
             });
-            if (response.success) {
-                setConfirmQuote(null);
-                setPanel(null);
-                notify('Quote converted to an order.');
-                fetchQuotes();
-                fetchOrders();
-                goTo('orders');
-            } else {
-                notify(response.message || 'Could not convert this quote. Please try again.', 'error');
-            }
+            setConfirmQuote(null);
+            setPanel(null);
+            notify('Quote converted to an order.');
+            fetchQuotes();
+            fetchOrders();
+            goTo('orders');
         } catch (error) {
-            console.error('Error converting quote:', error);
-            notify(error instanceof Error ? error.message : 'Could not convert this quote. Please try again.', 'error');
+            setConvertError(error instanceof Error ? error.message : 'Could not convert this quote. Please try again.');
         } finally {
             setIsConverting(false);
         }
@@ -291,7 +252,7 @@ const Dashboard = () => {
                             <h1>My orders</h1>
                             <Link to="/catalog" className="pt-btn pt-btn--primary"><Plus aria-hidden="true" /> Place new order</Link>
                         </div>
-                        {loading.orders ? loadingText : orders.length === 0 ? (
+                        {loading.orders ? loadingText : loadError.orders ? <LoadError what="your orders" onRetry={fetchOrders} /> : orders.length === 0 ? (
                             <EmptyState icon={Package} title="No orders yet" text="Orders you place with your business account will appear here." action={<Link to="/catalog" className="biz-link biz-link--lg">Browse laminates <ArrowRight aria-hidden="true" /></Link>} />
                         ) : (
                             <>
@@ -342,7 +303,7 @@ const Dashboard = () => {
                             <h1>My quotes</h1>
                             <Link to="/request-quote" className="pt-btn pt-btn--primary"><Plus aria-hidden="true" /> Request new quote</Link>
                         </div>
-                        {loading.quotes ? loadingText : quotes.length === 0 ? (
+                        {loading.quotes ? loadingText : loadError.quotes ? <LoadError what="your quotes" onRetry={fetchQuotes} /> : quotes.length === 0 ? (
                             <EmptyState icon={FileText} title="No quotes yet" text="Request pricing for the laminates and quantities your project needs." action={<Link to="/request-quote" className="biz-link biz-link--lg">Request a quote <ArrowRight aria-hidden="true" /></Link>} />
                         ) : (
                             <div className="pt-table-wrap biz-table-wrap">
@@ -371,7 +332,7 @@ const Dashboard = () => {
                 {activeTab === 'invoices' && (
                     <>
                         <div className="pt-page-head"><h1>Invoices</h1></div>
-                        {loading.invoices ? loadingText : invoices.length === 0 ? (
+                        {loading.invoices ? loadingText : loadError.invoices ? <LoadError what="your invoices" onRetry={fetchInvoices} /> : invoices.length === 0 ? (
                             <EmptyState icon={FileText} title="No invoices yet" text="Invoices issued for your business orders will appear here." action={<button type="button" className="biz-link biz-link--lg" onClick={() => goTo('orders')}>View my orders <ArrowRight aria-hidden="true" /></button>} />
                         ) : (
                             <div className="pt-table-wrap biz-table-wrap">
@@ -580,9 +541,7 @@ const Dashboard = () => {
                 )}
 
                 {confirmQuote && (
-                    <ConfirmDialog title="Convert to an order?" confirmLabel="Convert to order" busyLabel="Converting…" busy={isConverting} onCancel={() => setConfirmQuote(null)} onConfirm={executeConversion}>
-                        Quote <strong>{quoteNumber(confirmQuote)}</strong> will become a firm order at the quoted prices.
-                    </ConfirmDialog>
+                    <ConvertQuoteDialog quoteNumber={quoteNumber(confirmQuote)} initial={initialDeliveryAddress(user?.shippingAddress, user?.companyName || user?.name, user?.phone)} busy={isConverting} error={convertError} onCancel={() => { setConfirmQuote(null); setConvertError(null); }} onConfirm={executeConversion} />
                 )}
 
                 <Toast toast={toast} onDismiss={dismiss} />

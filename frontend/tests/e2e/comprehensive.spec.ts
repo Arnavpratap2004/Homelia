@@ -103,8 +103,9 @@ test.describe('Homelia Final Comprehensive Suite', () => {
     await page.locator('input[placeholder*="Arnav Sharma"]').fill('Mobile User');
     await page.locator('input[placeholder*="91"]').fill('9876543210');
     await page.locator('input[placeholder*="Street address"]').fill('Mobile Lane 101');
-    await page.locator('div.input-group:has-text("City") input').fill('Mumbai');
-    await page.locator('div.input-group:has-text("Pincode") input').fill('400001');
+    await page.getByLabel('City').fill('Mumbai');
+    await page.getByLabel('State').fill('Maharashtra');
+    await page.getByLabel('PIN code').fill('400001');
 
     await page.locator('button:has-text("Continue to Details")').click();
     await page.getByRole('button', { name: 'Review order' }).click();

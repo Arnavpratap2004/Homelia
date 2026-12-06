@@ -4,11 +4,14 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '../../../lib/prisma';
 import { withAuth, AuthenticatedRequest } from '../../../lib/middleware';
 import { handleApiError, ApiError } from '../../../lib/errors';
+import { passwordField } from '../../../lib/validation';
+import { generateAccessToken, generateRefreshToken } from '../../../lib/auth';
+import { rateLimit } from '../../../lib/rateLimit';
 
 const changePasswordSchema = z.object({
-  currentPassword: z.string(),
-  newPassword: z.string().min(8),
-});
+  currentPassword: z.string().min(1, 'Enter your current password').max(200),
+  newPassword: passwordField,
+}).refine(d => d.currentPassword !== d.newPassword, { message: 'Choose a password different from your current one', path: ['newPassword'] });
 
 async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -16,6 +19,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
     return res.status(405).json({ success: false, message: 'Method not allowed' });
   }
   try {
+    if (!rateLimit(res, `password:user:${req.user!.userId}`, 5, 15 * 60 * 1000)) return;
     const parsed = changePasswordSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.issues[0].message });
 
@@ -26,9 +30,12 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
     if (!isValid) throw ApiError.badRequest('Current password is incorrect');
 
     const newHash = await bcrypt.hash(parsed.data.newPassword, 12);
-    await prisma.user.update({ where: { id: req.user!.userId }, data: { passwordHash: newHash } });
+    // A new refresh token replaces the old one, so other signed-in devices can't renew their session
+    const accessToken = generateAccessToken(req.user!.userId, req.user!.role);
+    const refreshToken = generateRefreshToken(req.user!.userId);
+    await prisma.user.update({ where: { id: req.user!.userId }, data: { passwordHash: newHash, refreshToken } });
 
-    res.json({ success: true, message: 'Password changed successfully' });
+    res.json({ success: true, message: 'Password changed successfully', data: { tokens: { accessToken, refreshToken } } });
   } catch (err) {
     handleApiError(err, res);
   }

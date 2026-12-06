@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { prisma } from '../../../lib/prisma';
 import { handleApiError } from '../../../lib/errors';
+import { clampTake } from '../../../lib/helpers';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
@@ -8,7 +9,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ success: false, message: 'Method not allowed' });
   }
   try {
-    const limit = Number(req.query.limit) || 10;
+    const limit = clampTake(req.query.limit, 10);
     const products = await prisma.product.findMany({
       where: { isBestseller: true, isActive: true },
       take: limit,

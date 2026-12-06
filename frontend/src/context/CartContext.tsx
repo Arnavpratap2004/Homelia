@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { SIGNED_OUT_EVENT } from '../api';
 
 // Types
 export interface CartItem {
@@ -54,6 +55,12 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     useEffect(() => {
         localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
     }, [items]);
+
+    useEffect(() => {
+        const reset = () => setItems([]);
+        window.addEventListener(SIGNED_OUT_EVENT, reset);
+        return () => window.removeEventListener(SIGNED_OUT_EVENT, reset);
+    }, []);
 
     // Computed values
     const itemCount = items.reduce((total, item) => total + item.quantity, 0);

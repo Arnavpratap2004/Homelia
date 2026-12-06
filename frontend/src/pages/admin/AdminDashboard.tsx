@@ -7,11 +7,14 @@ import {
 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
-import { ordersApi, quotesApi, authApi, usersApi, adminApi, notificationsApi, creditApi } from '../../api';
+import { ordersApi, quotesApi, authApi, usersApi, adminApi, notificationsApi, creditApi, invoicesApi } from '../../api';
+import { formatAddress, invoiceDocument, openPrintable } from '../../data/invoice';
 import { formatPrice } from '../../data/products';
 import { editorialImage } from '../../data/storefront';
 import ManualInvoiceModal from '../../components/admin/ManualInvoiceModal';
 import './AdminDashboard.css';
+
+const errorText = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 
 interface Order {
     id: string;
@@ -260,7 +263,7 @@ const AdminDashboard = () => {
         try {
             if (type === 'approve') {
                 await creditApi.respond(request.id, 'APPROVED');
-                setToast({ message: `Credit limit approved to ₹${request.amount.toLocaleString()}!`, type: 'success' });
+                setToast({ message: `Credit limit set to ${formatPrice(Number(request.amount))}`, type: 'success' });
             } else {
                 if (!rejectReason.trim()) {
                     setToast({ message: 'Please enter a rejection reason', type: 'error' });
@@ -274,8 +277,7 @@ const AdminDashboard = () => {
             setRejectReason('');
             setTimeout(() => setToast(null), 4000);
         } catch (error) {
-            console.error('Error processing credit request:', error);
-            setToast({ message: 'Failed to process credit request', type: 'error' });
+            setToast({ message: errorText(error, 'Failed to process credit request'), type: 'error' });
             setTimeout(() => setToast(null), 4000);
         }
     };
@@ -283,7 +285,7 @@ const AdminDashboard = () => {
     const fetchOrders = async () => {
         setIsLoadingOrders(true);
         try {
-            const response = await ordersApi.list();
+            const response = await ordersApi.list({ limit: 100 });
             const ordersData = (response as any).data?.data || (response as any).data || [];
 
             if (response.success && ordersData && ordersData.length > 0) {
@@ -316,7 +318,7 @@ const AdminDashboard = () => {
     const fetchQuotes = async () => {
         setIsLoadingQuotes(true);
         try {
-            const response = await quotesApi.list();
+            const response = await quotesApi.list({ limit: 100 });
             if (response.success && response.data) {
                 setQuotes(response.data as Quote[]);
             }
@@ -329,7 +331,7 @@ const AdminDashboard = () => {
 
     const fetchUsers = async () => {
         try {
-            const response = await usersApi.list();
+            const response = await usersApi.list({ limit: 100 });
             if (response.success && response.data) {
                 const mappedUsers = (response.data as any[]).map(u => ({
                     id: u.id,
@@ -408,8 +410,6 @@ const AdminDashboard = () => {
 
     // View order details
     const handleViewOrder = (order: any) => {
-        console.log('handleViewOrder called with:', order);
-
         // Helper to convert Prisma Decimal to number
         const toNumber = (val: unknown): number => {
             if (typeof val === 'number') return val;
@@ -420,220 +420,45 @@ const AdminDashboard = () => {
             return 0;
         };
 
-        // Convert to Order format
-        const orderDetail: Order = 'orderNumber' in order
-            ? {
-                id: order.id,
-                orderNumber: order.orderNumber,
-                user: order.user,
-                totalAmount: toNumber(order.totalAmount),
-                status: order.status,
-                createdAt: order.createdAt,
-                items: order.items?.map((item: any) => ({
-                    product: item.product,
-                    quantity: item.quantity,
-                    unitPrice: toNumber(item.unitPrice)
-                })),
-                shippingAddress: order.shippingAddress
-            }
-            : {
-                id: order.id,
-                orderNumber: order.id,
-                user: { name: order.customer },
-                totalAmount: order.amount,
-                status: order.status.toUpperCase(),
-                createdAt: order.date,
-                items: [
-                    { product: { name: 'American Walnut Classic' }, quantity: 25, unitPrice: 2450 },
-                    { product: { name: 'Nordic Oak Natural' }, quantity: 15, unitPrice: 2680 },
-                ],
-                shippingAddress: { street: 'Block A, Sunshine Complex', city: 'Mumbai', state: 'Maharashtra', pincode: '400069' }
-            };
-
-        console.log('Setting selectedOrder:', orderDetail);
+        const orderDetail: Order = {
+            id: order.id,
+            orderNumber: order.orderNumber,
+            user: order.user,
+            totalAmount: toNumber(order.totalAmount),
+            status: order.status,
+            createdAt: order.createdAt,
+            items: order.items?.map((item: any) => ({
+                product: item.product,
+                quantity: item.quantity,
+                unitPrice: toNumber(item.unitPrice)
+            })),
+            shippingAddress: order.shippingAddress
+        };
         setSelectedOrder(orderDetail);
         setNewOrderStatus(orderDetail.status);
     };
 
-    // Download Invoice as printable HTML - Premium Design
-    const handleDownloadInvoice = (order: any) => {
-        const invoiceDate = new Date(order.createdAt);
-        const dueDate = new Date(invoiceDate);
-        dueDate.setDate(dueDate.getDate() + 30);
-
-        const subtotal = order.items?.reduce((sum: number, item: any) =>
-            sum + ((item.quantity || 0) * (item.unitPrice || 0)), 0) || order.totalAmount || 0;
-        const gstAmount = Math.round(subtotal * 0.18);
-        const grandTotal = order.totalAmount || (subtotal + gstAmount);
-
-        const invoiceHtml = `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Invoice ${order.orderNumber} | Homelia</title>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --charcoal: #2C2C2C;
-            --brass: #A69070;
-            --brass-dark: #8B7A5C;
-            --ivory: #FAF9F7;
-            --linen: #F7F5F2;
-            --stone: #E8E4DF;
-            --gray: #78716C;
-            --gray-light: #A8A29E;
-        }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        @page { size: A4; margin: 0; }
-        body { font-family: 'Inter', sans-serif; font-weight: 300; font-size: 13px; line-height: 1.6; color: var(--charcoal); background: #fff; }
-        .container { max-width: 800px; margin: 0 auto; padding: 60px 50px; }
-        
-        .header { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 40px; border-bottom: 1px solid var(--stone); margin-bottom: 40px; }
-        .brand-logo { font-family: 'Cormorant Garamond', serif; font-size: 36px; font-weight: 500; color: var(--charcoal); letter-spacing: -0.5px; margin-bottom: 8px; }
-        .brand-tagline { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--gray); margin-bottom: 4px; }
-        .brand-contact { font-size: 11px; color: var(--gray-light); line-height: 1.8; }
-        .invoice-title { font-family: 'Cormorant Garamond', serif; font-size: 14px; letter-spacing: 4px; text-transform: uppercase; color: var(--brass); margin-bottom: 16px; text-align: right; }
-        .invoice-meta { font-size: 12px; color: var(--gray); line-height: 2; text-align: right; }
-        .invoice-meta strong { color: var(--charcoal); font-weight: 500; }
-        
-        .parties { display: flex; justify-content: space-between; margin-bottom: 50px; }
-        .party { width: 45%; }
-        .party-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--brass); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-        .party-label::after { content: ''; flex: 1; height: 1px; background: var(--stone); }
-        .party-name { font-family: 'Cormorant Garamond', serif; font-size: 18px; font-weight: 500; color: var(--charcoal); margin-bottom: 8px; }
-        .party-details { font-size: 12px; color: var(--gray); line-height: 1.8; }
-        .gstin { margin-top: 8px; font-size: 11px; color: var(--gray-light); }
-        
-        table { width: 100%; border-collapse: collapse; margin-bottom: 40px; }
-        th { font-size: 10px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gray); padding: 16px 12px; border-bottom: 2px solid var(--charcoal); text-align: left; }
-        th:last-child { text-align: right; }
-        td { padding: 20px 12px; border-bottom: 1px solid var(--stone); vertical-align: top; }
-        tbody tr:last-child td { border-bottom: 2px solid var(--charcoal); }
-        .item-num { color: var(--gray-light); font-size: 12px; }
-        .item-name { font-weight: 400; color: var(--charcoal); }
-        .item-sku { font-size: 11px; color: var(--gray-light); margin-top: 4px; }
-        .text-right { text-align: right; }
-        .amount { font-weight: 500; }
-        
-        .totals { display: flex; justify-content: flex-end; margin-bottom: 50px; }
-        .totals-table { width: 280px; }
-        .totals-row { display: flex; justify-content: space-between; padding: 10px 0; font-size: 13px; color: var(--gray); }
-        .totals-row.subtotal { border-bottom: 1px solid var(--stone); }
-        .totals-row.grand { margin-top: 12px; padding: 16px 0; border-top: 2px solid var(--charcoal); font-size: 16px; color: var(--charcoal); }
-        .totals-row.grand .label { font-family: 'Cormorant Garamond', serif; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; }
-        .totals-row.grand .value { font-weight: 600; font-size: 18px; }
-        
-        .payment { background: var(--linen); padding: 24px 28px; margin-bottom: 40px; border-left: 3px solid var(--brass); }
-        .payment-title { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--brass); margin-bottom: 12px; }
-        .payment-details { font-size: 12px; color: var(--gray); line-height: 1.8; }
-        .payment-details strong { color: var(--charcoal); font-weight: 500; }
-        
-        .footer { text-align: center; padding-top: 30px; border-top: 1px solid var(--stone); }
-        .footer-msg { font-family: 'Cormorant Garamond', serif; font-size: 18px; font-style: italic; color: var(--charcoal); margin-bottom: 16px; }
-        .footer-brand { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--brass); margin-bottom: 8px; }
-        .footer-contact { font-size: 11px; color: var(--gray-light); }
-        .footer-legal { margin-top: 20px; font-size: 10px; color: var(--gray-light); }
-        
-        @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .container { padding: 40px; } }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <header class="header">
-            <div>
-                <div class="brand-logo">Homelia</div>
-                <div class="brand-tagline">Premium Laminates & Surfaces</div>
-                <div class="brand-contact">GSTIN: 27AABCH1234F1ZP<br>Patna, Bihar, India</div>
-            </div>
-            <div>
-                <div class="invoice-title">Invoice</div>
-                <div class="invoice-meta">
-                    <strong>No.</strong> ${order.orderNumber}<br>
-                    <strong>Date</strong> ${invoiceDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' })}<br>
-                    <strong>Due</strong> ${dueDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' })}
-                </div>
-            </div>
-        </header>
-        
-        <section class="parties">
-            <div class="party">
-                <div class="party-label">Billed To</div>
-                <div class="party-name">${order.user?.companyName || order.user?.name || 'Customer'}</div>
-                <div class="party-details">
-                    ${order.user?.name ? order.user.name + '<br>' : ''}
-                    ${order.shippingAddress?.street || ''}<br>
-                    ${order.shippingAddress?.city || ''}${order.shippingAddress?.state ? ', ' + order.shippingAddress.state : ''} ${order.shippingAddress?.postalCode || ''}
-                    <div class="gstin">GSTIN: ${order.user?.gstNumber || 'N/A'}</div>
-                </div>
-            </div>
-            <div class="party">
-                <div class="party-label">Shipped To</div>
-                <div class="party-name">${order.shippingAddress?.city || 'Same as billing'}</div>
-                <div class="party-details">
-                    ${order.shippingAddress?.street || ''}<br>
-                    ${order.shippingAddress?.city || ''}${order.shippingAddress?.state ? ', ' + order.shippingAddress.state : ''}<br>
-                    ${order.shippingAddress?.postalCode || ''}
-                </div>
-            </div>
-        </section>
-        
-        <table>
-            <thead>
-                <tr>
-                    <th style="width: 40px;">#</th>
-                    <th>Description</th>
-                    <th style="width: 80px;">Qty</th>
-                    <th style="width: 120px;">Rate</th>
-                    <th style="width: 120px;">Amount</th>
-                </tr>
-            </thead>
-            <tbody>
-                ${order.items?.map((item: any, idx: number) => `
-                    <tr>
-                        <td class="item-num">${String(idx + 1).padStart(2, '0')}</td>
-                        <td><div class="item-name">${item.product?.name || 'Product'}</div><div class="item-sku">${item.product?.sku || ''}</div></td>
-                        <td>${item.quantity || 0} sheets</td>
-                        <td>₹${(item.unitPrice || 0).toLocaleString('en-IN')}</td>
-                        <td class="text-right amount">₹${((item.quantity || 0) * (item.unitPrice || 0)).toLocaleString('en-IN')}</td>
-                    </tr>
-                `).join('') || '<tr><td colspan="5" style="text-align: center; padding: 40px;">No items</td></tr>'}
-            </tbody>
-        </table>
-        
-        <section class="totals">
-            <div class="totals-table">
-                <div class="totals-row subtotal"><span class="label">Subtotal</span><span class="value">₹${subtotal.toLocaleString('en-IN')}</span></div>
-                <div class="totals-row"><span class="label">GST @ 18%</span><span class="value">₹${gstAmount.toLocaleString('en-IN')}</span></div>
-                <div class="totals-row"><span class="label">Freight</span><span class="value">₹${(order.freightCharges || 0).toLocaleString('en-IN')}</span></div>
-                <div class="totals-row grand"><span class="label">Total Due</span><span class="value">₹${grandTotal.toLocaleString('en-IN')}</span></div>
-            </div>
-        </section>
-        
-        <section class="payment">
-            <div class="payment-title">Payment Information</div>
-            <div class="payment-details">
-                <strong>Payment Method:</strong> Cash On Delivery (COD)<br>
-                <strong>Payment Due:</strong> Upon delivery<br>
-                <strong>Terms:</strong> Full payment required at the time of delivery. Please keep exact change ready.
-            </div>
-        </section>
-        
-        <footer class="footer">
-            <div class="footer-msg">Thank you for choosing Homelia</div>
-            <div class="footer-brand">Crafted for Quiet Living</div>
-            <div class="footer-contact">contact@homelia.in • +91 98352 68202 • www.homelia.studio</div>
-            <div class="footer-legal">This is a computer-generated invoice and does not require a signature.</div>
-        </footer>
-    </div>
-    <script>window.onload = function() { window.print(); }</script>
-</body>
-</html>`;
-
-        const printWindow = window.open('', '_blank');
-        if (printWindow) {
-            printWindow.document.write(invoiceHtml);
-            printWindow.document.close();
+    // Print the invoice issued for an order. If none exists yet, issue the tax invoice first,
+    // so the document always matches the numbered record the backend keeps for GST.
+    const handleDownloadInvoice = async (order: any) => {
+        try {
+            await openPrintable(async () => {
+                const existing = await invoicesApi.forOrder(order.id);
+                const invoices = (existing.data as any[]) || [];
+                let invoice = invoices.find(item => item.invoiceType === 'TAX_INVOICE') || invoices[0];
+                if (!invoice) {
+                    if (!window.confirm(`Issue a tax invoice for ${order.orderNumber}? This uses the next invoice number and marks the order as invoiced.`)) throw new Error('cancelled');
+                    const issued = await invoicesApi.generate(order.id);
+                    invoice = issued.data;
+                    fetchOrders();
+                }
+                const full = await invoicesApi.getById(invoice.id);
+                return invoiceDocument(full.data);
+            });
+        } catch (error) {
+            if (error instanceof Error && error.message === 'cancelled') return;
+            setToast({ message: error instanceof Error ? error.message : 'Could not open the invoice', type: 'error' });
+            setTimeout(() => setToast(null), 5000);
         }
     };
 
@@ -642,17 +467,14 @@ const AdminDashboard = () => {
         try {
             const response = await quotesApi.approve(quoteId);
             if (response.success) {
-                setActionMessage(`Quote ${quoteId} approved successfully!`);
+                setActionMessage('Quote approved. The customer can now convert it to an order.');
                 // Update local state
                 setQuotes(prev => prev.map(q => q.id === quoteId ? { ...q, status: 'APPROVED' } : q));
             } else {
                 setActionMessage(`Failed to approve: ${response.message || 'Unknown error'}`);
             }
         } catch (error) {
-            console.error('Error approving quote:', error);
-            // Still update locally for demo data
-            setQuotes(prev => prev.map(q => q.id === quoteId ? { ...q, status: 'APPROVED' } : q));
-            setActionMessage('Quote approved (demo mode)');
+            setActionMessage(errorText(error, 'Could not approve this quote. Please try again.'));
         }
         setTimeout(() => setActionMessage(null), 3000);
     };
@@ -662,17 +484,14 @@ const AdminDashboard = () => {
         try {
             const response = await quotesApi.reject(quoteId, 'Rejected by admin');
             if (response.success) {
-                setActionMessage(`Quote ${quoteId} rejected.`);
+                setActionMessage('Quote rejected.');
                 // Update local state
                 setQuotes(prev => prev.map(q => q.id === quoteId ? { ...q, status: 'REJECTED' } : q));
             } else {
                 setActionMessage(`Failed to reject: ${response.message || 'Unknown error'}`);
             }
         } catch (error) {
-            console.error('Error rejecting quote:', error);
-            // Still update locally for demo data
-            setQuotes(prev => prev.map(q => q.id === quoteId ? { ...q, status: 'REJECTED' } : q));
-            setActionMessage('Quote rejected (demo mode)');
+            setActionMessage(errorText(error, 'Could not reject this quote. Please try again.'));
         }
         setTimeout(() => setActionMessage(null), 3000);
     };
@@ -711,8 +530,7 @@ const AdminDashboard = () => {
                 setActionMessage(`Failed to update status: ${response.message || 'Unknown error'}`);
             }
         } catch (error) {
-            console.error('Error updating order status:', error);
-            setActionMessage('Error updating order status. Please try again.');
+            setActionMessage(errorText(error, 'Could not update the order status. Please try again.'));
         }
 
         setTimeout(() => setActionMessage(null), 3000);
@@ -761,7 +579,7 @@ const AdminDashboard = () => {
                 setActionMessage(`Failed: ${response.message}`);
             }
         } catch (error) {
-            console.error('Error approving user:', error);
+            setActionMessage(errorText(error, 'Could not approve this user. Please try again.'));
         }
         setTimeout(() => setActionMessage(null), 3000);
     };
@@ -779,7 +597,7 @@ const AdminDashboard = () => {
                 setActionMessage(`Failed: ${response.message}`);
             }
         } catch (error) {
-            console.error('Error rejecting user:', error);
+            setActionMessage(errorText(error, 'Could not suspend this user. Please try again.'));
         }
         setTimeout(() => setActionMessage(null), 3000);
     };
@@ -787,8 +605,8 @@ const AdminDashboard = () => {
 
     // User management: Add new user
     const handleAddUser = async () => {
-        if (!newUser.name || !newUser.email || !newUser.password) {
-            setActionMessage('Please fill in all required fields');
+        if (!newUser.name || !newUser.email || !newUser.phone || !newUser.password) {
+            setActionMessage('Please fill in name, email, phone and password');
             setTimeout(() => setActionMessage(null), 3000);
             return;
         }
@@ -797,7 +615,7 @@ const AdminDashboard = () => {
             const response = await usersApi.create({
                 name: newUser.name,
                 email: newUser.email,
-                phone: newUser.phone || '+91 00000 00000',
+                phone: newUser.phone,
                 password: newUser.password,
                 role: newUser.role,
                 companyName: newUser.companyName
@@ -819,8 +637,7 @@ const AdminDashboard = () => {
                 setActionMessage(`Failed to create user: ${response.message}`);
             }
         } catch (error) {
-            console.error('Error adding user:', error);
-            setActionMessage('Error adding user. Please try again.');
+            setActionMessage(errorText(error, 'Could not add this user. Please try again.'));
         }
         setTimeout(() => setActionMessage(null), 3000);
     };
@@ -840,7 +657,7 @@ const AdminDashboard = () => {
                 setActionMessage(`Failed: ${response.message}`);
             }
         } catch (error) {
-            console.error('Error deleting user:', error);
+            setActionMessage(errorText(error, 'Could not delete this user. Please try again.'));
         }
         setTimeout(() => setActionMessage(null), 3000);
     };
@@ -1070,8 +887,8 @@ const AdminDashboard = () => {
                                 <div className="order-detail-section">
                                     <h4>Shipping address</h4>
                                     <p>
-                                        {[selectedOrder.shippingAddress.street, selectedOrder.shippingAddress.city].filter(Boolean).join(', ')}<br />
-                                        {[selectedOrder.shippingAddress.state, selectedOrder.shippingAddress.pincode].filter(Boolean).join(' - ')}
+                                        {formatAddress(selectedOrder.shippingAddress)}
+                                        {(selectedOrder.shippingAddress as any).phone && <><br />Phone: {String((selectedOrder.shippingAddress as any).phone)}</>}
                                     </p>
                                 </div>
                             )}

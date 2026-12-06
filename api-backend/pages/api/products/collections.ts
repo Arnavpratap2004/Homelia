@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { prisma } from '../../../lib/prisma';
-import { handleApiError } from '../../../lib/errors';
+import { ApiError, handleApiError } from '../../../lib/errors';
 import { Brand } from '@prisma/client';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -9,7 +9,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ success: false, message: 'Method not allowed' });
   }
   try {
-    const brand = req.query.brand as Brand | undefined;
+    const brand = req.query.brand ? String(req.query.brand).toUpperCase() as Brand : undefined;
+    if (brand && !Object.values(Brand).includes(brand)) throw ApiError.badRequest('Unknown brand');
     const result = await prisma.product.findMany({
       where: { isActive: true, collection: { not: null }, ...(brand && { brand }) },
       distinct: ['collection'],

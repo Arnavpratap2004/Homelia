@@ -7,8 +7,18 @@ const bcrypt = require('bcryptjs');
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DIRECT_DATABASE_URL || process.env.DATABASE_URL }) });
 
 async function main() {
-  const dealerPassword = await bcrypt.hash('Dealer@123', 10);
-  const b2bPassword = await bcrypt.hash('Client@123', 10);
+  // Test accounts for local development only. Usage: SEED_PASSWORD='...' node seed-users.js
+  if (process.env.NODE_ENV === 'production') {
+    console.error('Refusing to create test accounts with NODE_ENV=production.');
+    process.exit(1);
+  }
+  const seedPassword = process.env.SEED_PASSWORD;
+  if (!seedPassword || seedPassword.length < 8) {
+    console.error('Set SEED_PASSWORD (8+ characters) in the environment.');
+    process.exit(1);
+  }
+  const dealerPassword = await bcrypt.hash(seedPassword, 12);
+  const b2bPassword = await bcrypt.hash(seedPassword, 12);
 
   const users = [
     {
@@ -48,13 +58,7 @@ async function main() {
     }
   }
 
-  console.log('\n--- Login Credentials ---');
-  console.log('👷 Dealer Account');
-  console.log('Email:    dealer@homelia.in');
-  console.log('Password: Dealer@123');
-  console.log('\n🏢 B2B Customer Account');
-  console.log('Email:    b2b@homelia.in');
-  console.log('Password: Client@123');
+  console.log('\nTest accounts: dealer@homelia.in, b2b@homelia.in (password from SEED_PASSWORD)');
 }
 
 main()

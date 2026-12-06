@@ -4,15 +4,19 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '../../../lib/prisma';
 import { generateAccessToken, generateRefreshToken } from '../../../lib/auth';
 import { handleApiError, ApiError } from '../../../lib/errors';
+import { clientIp, rateLimit } from '../../../lib/rateLimit';
+import { getStateCodeFromGSTIN } from '../../../lib/gst';
+import { companyField, emailField, gstinField, nameField, optionalText, passwordField, phoneField } from '../../../lib/validation';
 
 const registerSchema = z.object({
-  email: z.string().email('Invalid email'),
-  phone: z.string().min(10, 'Phone must be at least 10 digits'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  name: z.string().min(2, 'Name must be at least 2 characters'),
-  companyName: z.string().optional(),
-  gstNumber: z.string().optional(),
-  role: z.enum(['B2B_CUSTOMER', 'RETAIL_CUSTOMER', 'DEALER']).optional(),
+  email: emailField,
+  phone: phoneField,
+  password: passwordField,
+  name: nameField,
+  companyName: optionalText(companyField),
+  gstNumber: optionalText(gstinField),
+  // Dealer and admin accounts are created by Homelia staff, never by self sign-up
+  role: z.enum(['B2B_CUSTOMER', 'RETAIL_CUSTOMER']).optional(),
 });
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -22,49 +26,57 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
+    if (!rateLimit(res, `register:ip:${clientIp(req)}`, 10, 60 * 60 * 1000)) return;
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ success: false, message: parsed.error.issues[0].message });
     }
+
     const input = parsed.data;
 
-    // Check if user exists
     const existing = await prisma.user.findFirst({
-      where: { OR: [{ email: input.email.toLowerCase() }, { phone: input.phone }] },
+      where: { OR: [{ email: input.email }, { phone: input.phone }] },
+      select: { email: true },
     });
     if (existing) {
-      if (existing.email === input.email.toLowerCase()) throw ApiError.conflict('Email already registered');
+      if (existing.email === input.email) throw ApiError.conflict('Email already registered');
       throw ApiError.conflict('Phone number already registered');
     }
 
     const passwordHash = await bcrypt.hash(input.password, 12);
+    const role = input.role || 'RETAIL_CUSTOMER';
 
-    const user = await prisma.user.create({
-      data: {
-        email: input.email.toLowerCase(),
-        phone: input.phone,
-        passwordHash,
-        name: input.name,
-        companyName: input.companyName,
-        gstNumber: input.gstNumber,
-        role: (input.role as any) || 'RETAIL_CUSTOMER',
-      },
-      select: { id: true, email: true, phone: true, name: true, role: true, companyName: true, gstNumber: true, isVerified: true },
-    });
+    // One transaction so a failed notification can't leave a half-created account behind
+    const { user, accessToken, refreshToken } = await prisma.$transaction(async tx => {
+      const created = await tx.user.create({
+        data: {
+          email: input.email,
+          phone: input.phone,
+          passwordHash,
+          name: input.name,
+          companyName: input.companyName,
+          gstNumber: input.gstNumber,
+          stateCode: input.gstNumber ? getStateCodeFromGSTIN(input.gstNumber) : undefined,
+          role,
+        },
+        select: { id: true, email: true, phone: true, name: true, role: true, companyName: true, gstNumber: true, isVerified: true, creditLimit: true },
+      });
 
-    const accessToken = generateAccessToken(user.id, user.role);
-    const refreshToken = generateRefreshToken(user.id);
-    await prisma.user.update({ where: { id: user.id }, data: { refreshToken } });
+      const access = generateAccessToken(created.id, created.role);
+      const refresh = generateRefreshToken(created.id);
+      await tx.user.update({ where: { id: created.id }, data: { refreshToken: refresh } });
 
-    // Notify admin
-    await prisma.notification.create({
-      data: {
-        type: 'USER_REGISTERED',
-        title: 'New User Registration',
-        message: `New ${user.role.toLowerCase().replace('_', ' ')} registered: ${user.name} (${user.email})`,
-        data: { userId: user.id, name: user.name, email: user.email, role: user.role },
-        recipientRole: 'ADMIN',
-      },
+      await tx.notification.create({
+        data: {
+          type: 'USER_REGISTERED',
+          title: 'New User Registration',
+          message: `New ${created.role.toLowerCase().replace('_', ' ')} registered: ${created.name} (${created.email})`,
+          data: { userId: created.id, name: created.name, email: created.email, role: created.role },
+          recipientRole: 'ADMIN',
+        },
+      });
+
+      return { user: created, accessToken: access, refreshToken: refresh };
     });
 
     res.status(201).json({
@@ -73,7 +85,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       data: { user, tokens: { accessToken, refreshToken } },
     });
   } catch (err) {
-    console.error('Stack:', (err as Error).stack);
     handleApiError(err, res);
   }
 }

@@ -10,10 +10,27 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
     const id = req.query.id as string;
     const invoice = await prisma.invoice.findUnique({
       where: { id },
-      include: { order: { include: { items: { include: { product: true } }, user: true } } },
+      include: {
+        order: {
+          select: {
+            id: true, orderNumber: true, userId: true, createdAt: true, shippingAddress: true, billingAddress: true,
+            user: { select: { name: true, email: true, phone: true, companyName: true, gstNumber: true } },
+            items: {
+              select: {
+                id: true, quantity: true, unitPrice: true, taxRate: true, taxAmount: true, totalPrice: true,
+                product: { select: { id: true, name: true, productCode: true, hsnCode: true } },
+              },
+            },
+          },
+        },
+      },
     });
-    if (!invoice) throw ApiError.notFound('Invoice not found');
+    // Same answer for "missing" and "not yours" so invoice ids can't be probed
+    if (!invoice || (req.user!.role !== 'ADMIN' && invoice.order.userId !== req.user!.userId)) {
+      throw ApiError.notFound('Invoice not found');
+    }
     res.json({ success: true, data: { ...invoice, amountInWords: amountInWords(invoice.totalAmount.toNumber()) } });
   } catch (err) { handleApiError(err, res); }
 }
+
 export default withAuth(handler);

@@ -5,6 +5,10 @@ import { withAdmin, AuthenticatedRequest } from '../../../lib/middleware';
 import { handleApiError } from '../../../lib/errors';
 
 const gstReportSchema = z.object({ startDate: z.coerce.date(), endDate: z.coerce.date() });
+
+// Report dates are calendar days in India: start at 00:00 IST and include the whole end day
+const istDayStart = (date: Date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - 330 * 60_000);
+const istDayAfter = (date: Date) => new Date(istDayStart(date).getTime() + 24 * 60 * 60 * 1000);
 
 async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return res.status(405).json({ success: false, message: 'Method not allowed' }); }
@@ -12,7 +16,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
     const parsed = gstReportSchema.safeParse(req.query);
     if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.issues[0].message });
     const { startDate, endDate } = parsed.data;
-    const invoices = await prisma.invoice.findMany({ where: { invoiceType: 'TAX_INVOICE', issuedAt: { gte: startDate, lte: endDate } }, orderBy: { issuedAt: 'asc' } });
+    const invoices = await prisma.invoice.findMany({ where: { invoiceType: 'TAX_INVOICE', issuedAt: { gte: istDayStart(startDate), lt: istDayAfter(endDate) } }, orderBy: { issuedAt: 'asc' } });
     const summary = invoices.reduce((acc, inv) => ({
       totalSales: acc.totalSales + inv.subtotal.toNumber(), totalCGST: acc.totalCGST + inv.cgst.toNumber(),
       totalSGST: acc.totalSGST + inv.sgst.toNumber(), totalIGST: acc.totalIGST + inv.igst.toNumber(),

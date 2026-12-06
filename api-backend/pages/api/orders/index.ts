@@ -1,18 +1,19 @@
 import type { NextApiResponse } from 'next';
 import { z } from 'zod';
 import { prisma } from '../../../lib/prisma';
-import { withAuth, AuthenticatedRequest } from '../../../lib/middleware';
+import { withAuth, AuthenticatedRequest, pricingRole } from '../../../lib/middleware';
 import { handleApiError, ApiError } from '../../../lib/errors';
 import { getPaginationParams, createPaginatedResult, getPriceForRole, generateOrderNumber } from '../../../lib/helpers';
-import { calculateGST, calculateItemTax, DEFAULT_GST_RATE, getStateCodeFromGSTIN, roundToTwo } from '../../../lib/gst';
-import { Prisma } from '@prisma/client';
+import { splitGST, calculateItemTax, DEFAULT_GST_RATE, getStateCodeFromGSTIN, getStateCodeFromName, roundToTwo } from '../../../lib/gst';
+import { addressField, notesField } from '../../../lib/validation';
+import { LINE_PRODUCT_SELECT } from '../../../lib/selects';
 
 const createOrderSchema = z.object({
-  items: z.array(z.object({ productId: z.string().uuid(), quantity: z.number().int().min(1) })).min(1),
-  shippingAddress: z.record(z.string(), z.unknown()),
-  billingAddress: z.record(z.string(), z.unknown()),
-  notes: z.string().optional(),
-  quoteId: z.string().uuid().optional(),
+  items: z.array(z.object({ productId: z.string().uuid(), quantity: z.number().int().min(1).max(100000) })).min(1).max(100),
+  shippingAddress: addressField,
+  billingAddress: addressField,
+  notes: notesField.optional(),
+  // RFQ orders come only from POST /quotes/:id/convert, never from a client-supplied quoteId
 });
 
 const listQuerySchema = z.object({
@@ -42,7 +43,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
         prisma.order.findMany({
           where, skip, take, orderBy: { createdAt: 'desc' },
           select: {
-            id: true, orderNumber: true, status: true, totalAmount: true, createdAt: true, shippingAddress: true,
+            id: true, orderNumber: true, status: true, paymentStatus: true, totalAmount: true, createdAt: true, shippingAddress: true,
             user: { select: { name: true, email: true, companyName: true } },
             items: { select: { quantity: true, unitPrice: true, product: { select: { name: true } } } },
           },
@@ -58,18 +59,22 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
       const input = parsed.data;
 
       const user = await prisma.user.findUnique({ where: { id: req.user!.userId }, select: { gstNumber: true, stateCode: true } });
-      const buyerStateCode = user?.stateCode || getStateCodeFromGSTIN(user?.gstNumber || '') || (input.billingAddress as any)?.stateCode || '27';
+      // Place of supply: registered state, else GSTIN, else the state typed in the delivery address
+      const buyerStateCode = user?.stateCode || getStateCodeFromGSTIN(user?.gstNumber || '') || getStateCodeFromName(input.shippingAddress.state) || '27';
 
       const productIds = input.items.map(i => i.productId);
+      if (new Set(productIds).size !== productIds.length) throw ApiError.badRequest('Each product can appear only once per order');
       const products = await prisma.product.findMany({ where: { id: { in: productIds }, isActive: true } });
       if (products.length !== productIds.length) throw ApiError.badRequest('One or more products not found');
 
       let subtotal = 0;
+      let taxTotal = 0;
+      const priceRole = pricingRole(req.user);
       const orderItems: any[] = [];
 
       for (const item of input.items) {
         const product = products.find((p: any) => p.id === item.productId)!;
-        const unitPrice = getPriceForRole(req.user!.role, product.price?.toNumber() || null, product.b2bPrice?.toNumber() || null, product.dealerPrice?.toNumber() || null);
+        const unitPrice = getPriceForRole(priceRole, product.price?.toNumber() || null, product.b2bPrice?.toNumber() || null, product.dealerPrice?.toNumber() || null);
         if (!unitPrice && !product.isPriceOnRequest) throw ApiError.badRequest(`Price not available for ${product.name}`);
         if (product.isPriceOnRequest) throw ApiError.badRequest(`${product.name} requires a quote. Please submit an RFQ.`);
         if (item.quantity < product.moq) throw ApiError.badRequest(`Minimum order quantity for ${product.name} is ${product.moq}`);
@@ -77,6 +82,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
 
         const { subtotal: itemSub, taxAmount, totalPrice } = calculateItemTax(item.quantity, unitPrice!, product.gstRate?.toNumber() || DEFAULT_GST_RATE);
         subtotal += itemSub;
+        taxTotal += taxAmount;
         orderItems.push({
           product: { connect: { id: product.id } },
           quantity: item.quantity, unitPrice: unitPrice!,
@@ -84,7 +90,8 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
         });
       }
 
-      const gst = calculateGST(subtotal, SELLER_STATE_CODE, buyerStateCode);
+      // Order tax is the sum of line taxes, so mixed GST rates reconcile with the items
+      const gst = splitGST(subtotal, taxTotal, SELLER_STATE_CODE, buyerStateCode);
       const totalSheets = input.items.reduce((s, i) => s + i.quantity, 0);
       const freightCharges = roundToTwo(Math.max(500, totalSheets * 50));
       const totalAmount = roundToTwo(gst.totalAmount + freightCharges);
@@ -94,18 +101,28 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
         const newOrder = await tx.order.create({
           data: {
             orderNumber, userId: req.user!.userId,
-            orderType: input.quoteId ? 'RFQ' : 'DIRECT', status: 'PENDING',
-            subtotal, cgst: gst.cgst, sgst: gst.sgst, igst: gst.igst,
+            orderType: 'DIRECT', status: 'PENDING',
+            subtotal: gst.subtotal, cgst: gst.cgst, sgst: gst.sgst, igst: gst.igst,
             totalTax: gst.totalTax, freightCharges, totalAmount, balanceDue: totalAmount,
             shippingAddress: input.shippingAddress as any,
             billingAddress: input.billingAddress as any,
-            notes: input.notes, quoteId: input.quoteId,
+            notes: input.notes,
             items: { create: orderItems },
           },
-          include: { items: { include: { product: true } } },
+          include: { items: { include: { product: { select: LINE_PRODUCT_SELECT } } } },
         });
+
+        // Reserve stock atomically: the update only matches while enough stock remains,
+        // so two orders racing for the last sheets can't both succeed
         for (const item of input.items) {
-          await tx.product.update({ where: { id: item.productId }, data: { stockQuantity: { decrement: item.quantity } } });
+          const reserved = await tx.product.updateMany({
+            where: { id: item.productId, stockQuantity: { gte: item.quantity } },
+            data: { stockQuantity: { decrement: item.quantity } },
+          });
+          if (reserved.count === 0) {
+            const name = products.find(p => p.id === item.productId)?.name || 'a product';
+            throw ApiError.badRequest(`Insufficient stock for ${name}`);
+          }
         }
         return newOrder;
       });

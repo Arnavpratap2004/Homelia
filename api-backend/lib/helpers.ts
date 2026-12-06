@@ -1,10 +1,11 @@
 import { prisma } from './prisma';
+import { toIST } from './gst';
 
 /**
  * Generate unique order number: ORD-2024-00001
  */
 export async function generateOrderNumber(): Promise<string> {
-  const year = new Date().getFullYear();
+  const year = toIST().getUTCFullYear();
   const sequence = await prisma.orderSequence.upsert({
     where: { year },
     update: { lastNumber: { increment: 1 } },
@@ -17,7 +18,7 @@ export async function generateOrderNumber(): Promise<string> {
  * Generate unique quote number: RFQ-2024-00001
  */
 export async function generateQuoteNumber(): Promise<string> {
-  const year = new Date().getFullYear();
+  const year = toIST().getUTCFullYear();
   const sequence = await prisma.quoteSequence.upsert({
     where: { year },
     update: { lastNumber: { increment: 1 } },
@@ -58,10 +59,18 @@ export interface PaginatedResult<T> {
   };
 }
 
+const clampPage = (page?: number) => Math.max(1, Math.floor(Number(page) || 1));
+const clampLimit = (limit?: number, fallback = 20) => Math.min(100, Math.max(1, Math.floor(Number(limit) || fallback)));
+
 export function getPaginationParams(params: PaginationParams): { skip: number; take: number } {
-  const page = Math.max(1, params.page || 1);
-  const limit = Math.min(100, Math.max(1, params.limit || 20));
+  const page = clampPage(params.page);
+  const limit = clampLimit(params.limit);
   return { skip: (page - 1) * limit, take: limit };
+}
+
+/** Bounded `take` for list endpoints that accept a raw ?limit= */
+export function clampTake(limit: unknown, fallback = 8): number {
+  return clampLimit(Number(limit), fallback);
 }
 
 export function createPaginatedResult<T>(
@@ -70,6 +79,9 @@ export function createPaginatedResult<T>(
   page: number,
   limit: number
 ): PaginatedResult<T> {
+  // Report the same bounds getPaginationParams applied to the query
+  page = clampPage(page);
+  limit = clampLimit(limit);
   const totalPages = Math.ceil(total / limit);
   return {
     data,

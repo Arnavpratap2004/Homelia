@@ -163,27 +163,75 @@ export function Drawer({ id, title, onClose, children, footer, onSubmit }: {
     );
 }
 
-/* ---------- Confirmation dialog ---------- */
 
-export function ConfirmDialog({ title, children, confirmLabel, busyLabel, busy, onCancel, onConfirm }: {
-    title: string;
-    children: ReactNode;
-    confirmLabel: string;
-    busyLabel: string;
+/* ---------- Quote to order: confirm and collect the delivery address ---------- */
+
+export type DeliveryAddress = { name: string; phone: string; street: string; city: string; state: string; pincode: string };
+
+const ADDRESS_FIELDS: { key: keyof DeliveryAddress; label: string; autoComplete: string; type?: string; pattern?: string; inputMode?: 'numeric' | 'tel' }[] = [
+    { key: 'name', label: 'Recipient name', autoComplete: 'name' },
+    { key: 'phone', label: 'Phone', autoComplete: 'tel', type: 'tel', inputMode: 'tel' },
+    { key: 'street', label: 'Address', autoComplete: 'street-address' },
+    { key: 'city', label: 'City', autoComplete: 'address-level2' },
+    { key: 'state', label: 'State', autoComplete: 'address-level1' },
+    { key: 'pincode', label: 'PIN code', autoComplete: 'postal-code', pattern: '[0-9]{6}', inputMode: 'numeric' },
+];
+
+/** Start from whatever address the profile holds, in any of the stored shapes */
+export function initialDeliveryAddress(saved: unknown, fallbackName = '', fallbackPhone = ''): DeliveryAddress {
+    const a = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
+    const text = (...values: unknown[]) => String(values.find(value => typeof value === 'string' && value.trim()) ?? '');
+    return {
+        name: text(a.name, fallbackName),
+        phone: text(a.phone, fallbackPhone),
+        street: text(a.street, a.line1, a.address1, a.address),
+        city: text(a.city),
+        state: text(a.state),
+        pincode: text(a.pincode, a.zip, a.postalCode),
+    };
+}
+
+export function ConvertQuoteDialog({ quoteNumber, initial, busy, error, onCancel, onConfirm }: {
+    quoteNumber: string;
+    initial: DeliveryAddress;
     busy: boolean;
+    error?: string | null;
     onCancel: () => void;
-    onConfirm: () => void;
+    onConfirm: (address: DeliveryAddress) => void;
 }) {
     useScrollLock();
+    const [address, setAddress] = useState(initial);
+    const submit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!busy) onConfirm({ ...address, pincode: address.pincode.trim(), phone: address.phone.trim() });
+    };
     return (
         <div className="pt-overlay pt-overlay--center" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
-            <section className="pt-dialog" role="alertdialog" aria-modal="true" aria-labelledby="pt-confirm-title" aria-describedby="pt-confirm-text">
-                <h2 id="pt-confirm-title">{title}</h2>
-                <p id="pt-confirm-text">{children}</p>
-                <div className="pt-dialog-actions">
-                    <button type="button" className="pt-btn pt-btn--ghost" onClick={onCancel} disabled={busy}>Cancel</button>
-                    <button type="button" className="pt-btn pt-btn--primary" onClick={onConfirm} disabled={busy} autoFocus>{busy ? busyLabel : confirmLabel}</button>
-                </div>
+            <section className="pt-dialog pt-dialog--form" role="dialog" aria-modal="true" aria-labelledby="pt-convert-title" aria-describedby="pt-convert-text">
+                <h2 id="pt-convert-title">Convert to an order?</h2>
+                <p id="pt-convert-text">Quote <strong>{quoteNumber}</strong> will become a firm order at the quoted prices. Where should we deliver it?</p>
+                <form onSubmit={submit} aria-busy={busy}>
+                    {ADDRESS_FIELDS.map(({ key, label, ...input }, index) => (
+                        <label key={key} className="pt-field pt-field--plain">
+                            <span>{label}</span>
+                            <input
+                                {...input}
+                                name={key}
+                                value={address[key]}
+                                onChange={event => setAddress(current => ({ ...current, [key]: event.target.value }))}
+                                required
+                                maxLength={key === 'street' ? 300 : 100}
+                                autoFocus={index === 0}
+                                title={key === 'pincode' ? 'Enter a 6-digit PIN code' : undefined}
+                            />
+                        </label>
+                    ))}
+                    {error && <p className="pt-dialog-error" role="alert"><AlertCircle aria-hidden="true" /> {error}</p>}
+                    <div className="pt-dialog-actions">
+                        <button type="button" className="pt-btn pt-btn--ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+                        <button type="submit" className="pt-btn pt-btn--primary" disabled={busy}>{busy ? 'Converting…' : 'Convert to order'}</button>
+                    </div>
+                </form>
             </section>
         </div>
     );

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { authApi, User, setToken, setRefreshToken, clearTokens } from '../api';
+import { authApi, User, setToken, setRefreshToken, clearTokens, ApiRequestError, SESSION_EXPIRED_EVENT, SIGNED_OUT_EVENT } from '../api';
 
 // Types
 export type UserRole = 'ADMIN' | 'DEALER' | 'B2B_CUSTOMER' | 'RETAIL' | 'RETAIL_CUSTOMER';
@@ -39,26 +39,45 @@ const getStoredUser = (): User | null => {
         if (token && storedUser) {
             return JSON.parse(storedUser);
         }
-    } catch (e) {
-        console.error('[AuthContext] Error reading stored user:', e);
+    } catch {
+        // A corrupted entry is treated as signed out
     }
     return null;
 };
 
 // Provider Component
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-    // Initialize with null, then hydrate from localStorage in useEffect
+    // The stored user renders the header straight away; protected pages wait for the server check below
     const [user, setUser] = useState<User | null>(getStoredUser);
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState(() => !!getStoredUser());
 
-    // Hydrate auth state from localStorage on mount
+    // Confirm the stored session with the server, so an edited or stale localStorage entry
+    // (role, verification, credit limit) is replaced by the real account before protected pages render
     useEffect(() => {
-        const storedUser = getStoredUser();
-        console.log('[AuthContext] Hydrating from localStorage:', storedUser ? storedUser.role : 'NULL');
-        if (storedUser) {
-            setUser(storedUser);
-        }
-        setIsLoading(false);
+        let cancelled = false;
+        if (!getStoredUser()) return;
+        authApi.getProfile()
+            .then(response => {
+                if (cancelled || !response.success || !response.data) return;
+                localStorage.setItem('user', JSON.stringify(response.data));
+                setUser(response.data);
+            })
+            .catch(error => {
+                // Signed out by the server: clear it. Offline or server down: keep the stored session.
+                if (!cancelled && error instanceof ApiRequestError && (error.status === 401 || error.status === 403)) {
+                    clearTokens();
+                    setUser(null);
+                }
+            })
+            .finally(() => { if (!cancelled) setIsLoading(false); });
+        return () => { cancelled = true; };
+    }, []);
+
+    // A request elsewhere found the session could not be renewed
+    useEffect(() => {
+        const expire = () => setUser(null);
+        window.addEventListener(SESSION_EXPIRED_EVENT, expire);
+        return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expire);
     }, []);
 
     // Login function
@@ -74,13 +93,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 localStorage.setItem('user', JSON.stringify(userData));
                 // Update React state
                 setUser(userData);
-                console.log('[AuthContext] Login successful, user set:', userData.role);
                 return { success: true, user: userData };
             }
 
             return { success: false, error: response.message || 'Login failed' };
         } catch (error) {
-            console.error('[AuthContext] Login error:', error);
             // Propagate the specific error message from the backend (e.g. "Access Denied")
             const errorMessage = error instanceof Error ? error.message : 'An error occurred during login';
             return { success: false, error: errorMessage };
@@ -112,7 +129,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
             return { success: false, error: response.message || 'Registration failed' };
         } catch (error) {
-            console.error('[AuthContext] Register error:', error);
             // Extract specific error message from backend response
             if (error instanceof Error) {
                 const message = error.message;
@@ -134,15 +150,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     // Logout function
     const logout = async () => {
-        console.log('[AuthContext] Logging out');
         try {
             await authApi.logout();
-        } catch (error) {
-            console.error('[AuthContext] Logout API error:', error);
+        } catch {
+            // The local session is cleared below even if the server can't be reached
         }
-        // Clear everything
         clearTokens();
         setUser(null);
+        window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
     };
 
     // Refresh user from API (fetches fresh data including creditLimit)
@@ -153,15 +168,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 const freshUser = response.data as User;
                 localStorage.setItem('user', JSON.stringify(freshUser));
                 setUser(freshUser);
-                console.log('[AuthContext] User refreshed from API, creditLimit:', freshUser.creditLimit);
             }
-        } catch (error) {
-            console.error('[AuthContext] Failed to refresh user from API:', error);
-            // Fallback to localStorage if API fails
-            const storedUser = getStoredUser();
-            if (storedUser) {
-                setUser(storedUser);
-            }
+        } catch {
+            // Keep the current user if the server can't be reached; an ended session is handled by the API client
+            setUser(getStoredUser());
         }
     };
 

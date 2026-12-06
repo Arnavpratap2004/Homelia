@@ -74,41 +74,91 @@ export interface ApiResponse<T> {
     errors?: Array<{ field: string; message: string }>;
 }
 
+/** Fired when the session can't be renewed, so the app can sign the user out everywhere */
+export const SESSION_EXPIRED_EVENT = 'homelia:session-expired';
+/** Fired on an explicit sign-out so per-person data (cart, saved items) is cleared on shared devices */
+export const SIGNED_OUT_EVENT = 'homelia:signed-out';
+
+/** Error from the API, with the HTTP status so callers can tell "signed out" from "failed" */
+export class ApiRequestError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+        super(message);
+        this.name = 'ApiRequestError';
+        this.status = status;
+    }
+}
+
+// Requests that must not trigger a token refresh (they create or end the session themselves)
+const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
+
+// One refresh at a time: requests that fail together all wait on the same renewal
+let refreshing: Promise<boolean> | null = null;
+
+function refreshSession(): Promise<boolean> {
+    if (refreshing) return refreshing;
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) return Promise.resolve(false);
+
+    refreshing = fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+    })
+        .then(async response => {
+            const body = await response.json().catch(() => null);
+            if (!response.ok || !body?.success || !body.data?.accessToken) return false;
+            setTokens(body.data.accessToken, body.data.refreshToken);
+            return true;
+        })
+        .catch(() => false)
+        .finally(() => { refreshing = null; });
+
+    return refreshing;
+}
+
+async function send(endpoint: string, options: RequestInit): Promise<Response> {
+    const token = getToken();
+    const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...(options.headers as Record<string, string> | undefined),
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    try {
+        return await fetch(`${API_BASE_URL}${endpoint}`, { ...options, headers });
+    } catch {
+        throw new ApiRequestError('Couldn’t reach Homelia. Check your connection and try again.', 0);
+    }
+}
+
 // API Request helper
 async function apiRequest<T>(
     endpoint: string,
     options: RequestInit = {}
 ): Promise<ApiResponse<T>> {
-    const token = getToken();
+    const path = endpoint.split('?')[0];
+    let response = await send(endpoint, options);
 
-    const headers: HeadersInit = {
-        'Content-Type': 'application/json',
-        ...options.headers,
-    };
-
-    if (token) {
-        (headers as Record<string, string>)['Authorization'] = `Bearer ${token}`;
+    // An expired access token is renewed once with the refresh token, then the request is retried
+    if (response.status === 401 && getToken() && !NO_REFRESH.includes(path)) {
+        if (await refreshSession()) {
+            response = await send(endpoint, options);
+        } else {
+            clearTokens();
+            window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+            throw new ApiRequestError('Your session has ended. Please sign in again.', 401);
+        }
     }
 
-    try {
-        const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-            ...options,
-            headers,
-        });
+    // Error pages from proxies or the host aren't JSON; report the status instead of a parse error
+    const data = await response.json().catch(() => null);
 
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.message || 'API request failed');
-        }
-
-        return data;
-    } catch (error) {
-        if (error instanceof Error) {
-            throw error;
-        }
-        throw new Error('Network error');
+    if (!response.ok || !data) {
+        throw new ApiRequestError(data?.message || `Request failed (${response.status}). Please try again.`, response.status);
     }
+
+    return data;
 }
 
 // Auth API
@@ -359,22 +409,6 @@ export const creditApi = {
 };
 
 
-// Contact API
-export const contactApi = {
-    async submit(data: {
-        name: string;
-        email: string;
-        phone: string;
-        subject?: string;
-        message: string;
-    }): Promise<ApiResponse<unknown>> {
-        return apiRequest('/contact', {
-            method: 'POST',
-            body: JSON.stringify(data),
-        });
-    },
-};
-
 // Invoices API
 export const invoicesApi = {
     async list(params?: {
@@ -395,10 +429,13 @@ export const invoicesApi = {
         return apiRequest(`/invoices/${encodeURIComponent(id)}`);
     },
 
-    async download(id: string): Promise<ApiResponse<unknown>> {
-        // This likely returns a blob or similar, but for now we follow the wrapper pattern
-        // The actual implementation might need window.open or blob handling
-        return apiRequest(`/invoices/${id}/download`);
+    // Admin: invoices already issued for an order, and issuing its tax invoice
+    async forOrder(orderId: string): Promise<ApiResponse<unknown>> {
+        return apiRequest(`/invoices/order/${encodeURIComponent(orderId)}`);
+    },
+
+    async generate(orderId: string): Promise<ApiResponse<any>> {
+        return apiRequest(`/invoices/generate/${encodeURIComponent(orderId)}`, { method: 'POST' });
     },
 
     async createManual(data: any): Promise<ApiResponse<unknown>> {
@@ -429,10 +466,6 @@ export const usersApi = {
         return apiRequest(`/admin/users${query ? `?${query}` : ''}`);
     },
 
-    async getById(id: string): Promise<ApiResponse<User>> {
-        return apiRequest(`/admin/users/${id}`);
-    },
-
     async verify(id: string): Promise<ApiResponse<User>> {
         return apiRequest(`/admin/users/${id}/verify`, {
             method: 'PATCH',
@@ -455,7 +488,7 @@ export const usersApi = {
     },
 
     async delete(id: string): Promise<ApiResponse<void>> {
-        return apiRequest(`/admin/users/${id}`, {
+        return apiRequest(`/admin/users/${encodeURIComponent(id)}/status`, {
             method: 'DELETE',
         });
     },
@@ -519,7 +552,6 @@ export default {
     products: productsApi,
     orders: ordersApi,
     quotes: quotesApi,
-    contact: contactApi,
     invoices: invoicesApi,
     users: usersApi,
     admin: adminApi,

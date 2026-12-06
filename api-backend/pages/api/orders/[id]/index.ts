@@ -2,6 +2,7 @@ import type { NextApiResponse } from 'next';
 import { prisma } from '../../../../lib/prisma';
 import { withAuth, AuthenticatedRequest } from '../../../../lib/middleware';
 import { handleApiError, ApiError } from '../../../../lib/errors';
+import { LINE_PRODUCT_SELECT } from '../../../../lib/selects';
 
 async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
@@ -15,12 +16,12 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
       where: { id },
       include: {
         user: { select: { name: true, email: true, phone: true, companyName: true, gstNumber: true } },
-        items: { include: { product: true } },
+        items: { include: { product: { select: LINE_PRODUCT_SELECT } } },
         invoices: true, payments: true, shipments: true,
       },
     });
-    if (!order) throw ApiError.notFound('Order not found');
-    if (!isAdmin && order.userId !== req.user!.userId) throw ApiError.forbidden('Access denied');
+    // Same answer for missing and not-yours, so order ids can't be probed
+    if (!order || (!isAdmin && order.userId !== req.user!.userId)) throw ApiError.notFound('Order not found');
     res.json({ success: true, data: order });
   } catch (err) {
     handleApiError(err, res);

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../../../../lib/prisma';
 import { withAdmin, AuthenticatedRequest } from '../../../../lib/middleware';
 import { handleApiError, ApiError } from '../../../../lib/errors';
-import { Prisma } from '@prisma/client';
+import { PUBLIC_PRODUCT_SELECT } from '../../../../lib/selects';
 
 const createProductSchema = z.object({
   name: z.string().min(2),
@@ -38,7 +38,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     if (req.method === 'GET') {
-      const product = await prisma.product.findUnique({ where: { id } });
+      // Public route: retail price only, and hidden (soft-deleted) products stay hidden
+      const product = await prisma.product.findFirst({ where: { id, isActive: true }, select: PUBLIC_PRODUCT_SELECT });
       if (!product) throw ApiError.notFound('Product not found');
       return res.json({ success: true, data: product });
     }

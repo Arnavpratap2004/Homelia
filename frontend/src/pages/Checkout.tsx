@@ -222,52 +222,86 @@ const Checkout = () => {
                                 <form className="checkout-form">
                                     <div className="form-grid">
                                         <div className="input-group">
-                                            <label>Full Name</label>
+                                            <label htmlFor="checkout-name">Full name</label>
                                             <input
+                                                id="checkout-name"
                                                 type="text"
+                                                autoComplete="name"
                                                 placeholder="e.g. Arnav Sharma"
+                                                maxLength={100}
+                                                autoFocus
                                                 value={shippingAddress.name}
                                                 onChange={(e) => setShippingAddress({ ...shippingAddress, name: e.target.value })}
-                                                autoFocus
                                             />
                                         </div>
                                         <div className="input-group">
-                                            <label>Mobile Number</label>
+                                            <label htmlFor="checkout-phone">Mobile number</label>
                                             <input
+                                                id="checkout-phone"
                                                 type="tel"
+                                                autoComplete="tel"
+                                                inputMode="tel"
                                                 placeholder="+91 98765 43210"
+                                                maxLength={20}
                                                 value={shippingAddress.phone}
                                                 onChange={(e) => setShippingAddress({ ...shippingAddress, phone: e.target.value })}
                                             />
                                         </div>
                                         <div className="input-group full-width">
-                                            <label>Address Info</label>
+                                            <label htmlFor="checkout-address1">Address</label>
                                             <input
+                                                id="checkout-address1"
                                                 type="text"
-                                                placeholder="Street address, Apartment, Suite"
+                                                autoComplete="address-line1"
+                                                placeholder="Street address, apartment, suite"
+                                                maxLength={200}
                                                 value={shippingAddress.address1}
                                                 onChange={(e) => setShippingAddress({ ...shippingAddress, address1: e.target.value })}
-                                                className="mb-2"
                                             />
+                                        </div>
+                                        <div className="input-group full-width">
+                                            <label htmlFor="checkout-address2">Landmark (optional)</label>
                                             <input
+                                                id="checkout-address2"
                                                 type="text"
-                                                placeholder="Landmark (Optional)"
+                                                autoComplete="address-line2"
+                                                maxLength={200}
                                                 value={shippingAddress.address2}
                                                 onChange={(e) => setShippingAddress({ ...shippingAddress, address2: e.target.value })}
                                             />
                                         </div>
                                         <div className="input-group">
-                                            <label>City</label>
+                                            <label htmlFor="checkout-city">City</label>
                                             <input
+                                                id="checkout-city"
                                                 type="text"
+                                                autoComplete="address-level2"
+                                                maxLength={100}
                                                 value={shippingAddress.city}
                                                 onChange={(e) => setShippingAddress({ ...shippingAddress, city: e.target.value })}
                                             />
                                         </div>
                                         <div className="input-group">
-                                            <label>Pincode</label>
+                                            <label htmlFor="checkout-state">State</label>
                                             <input
+                                                id="checkout-state"
                                                 type="text"
+                                                autoComplete="address-level1"
+                                                placeholder="e.g. Bihar"
+                                                maxLength={100}
+                                                value={shippingAddress.state}
+                                                onChange={(e) => setShippingAddress({ ...shippingAddress, state: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="input-group">
+                                            <label htmlFor="checkout-pincode">PIN code</label>
+                                            <input
+                                                id="checkout-pincode"
+                                                type="text"
+                                                autoComplete="postal-code"
+                                                inputMode="numeric"
+                                                pattern="[0-9]{6}"
+                                                maxLength={6}
                                                 value={shippingAddress.pincode}
                                                 onChange={(e) => setShippingAddress({ ...shippingAddress, pincode: e.target.value })}
                                             />
@@ -283,7 +317,7 @@ const Checkout = () => {
                                             type="button"
                                             className="btn btn-primary"
                                             onClick={() => setCurrentStep(2)}
-                                            disabled={!shippingAddress.name.trim() || !shippingAddress.phone.trim() || !shippingAddress.address1.trim() || !shippingAddress.city.trim() || !/^\d{6}$/.test(shippingAddress.pincode.trim())}
+                                            disabled={!shippingAddress.name.trim() || !shippingAddress.phone.trim() || !shippingAddress.address1.trim() || !shippingAddress.city.trim() || !shippingAddress.state.trim() || !/^\d{6}$/.test(shippingAddress.pincode.trim())}
                                         >
                                             Continue to Details
                                         </button>

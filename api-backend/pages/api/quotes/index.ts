@@ -5,10 +5,11 @@ import { withAuth, AuthenticatedRequest } from '../../../lib/middleware';
 import { handleApiError, ApiError } from '../../../lib/errors';
 import { getPaginationParams, createPaginatedResult, generateQuoteNumber } from '../../../lib/helpers';
 import { Prisma } from '@prisma/client';
+import { notesField } from '../../../lib/validation';
 
 const createQuoteSchema = z.object({
-  items: z.array(z.object({ productId: z.string().uuid(), requestedQty: z.number().int().min(1), notes: z.string().optional() })).min(1),
-  notes: z.string().optional(),
+  items: z.array(z.object({ productId: z.string().uuid(), requestedQty: z.number().int().min(1).max(100000), notes: notesField.optional() })).min(1).max(50),
+  notes: notesField.optional(),
 });
 const listQuerySchema = z.object({
   page: z.coerce.number().optional(), limit: z.coerce.number().optional(),
@@ -46,6 +47,7 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
       if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.issues[0].message });
       const input = parsed.data;
       const productIds = input.items.map(i => i.productId);
+      if (new Set(productIds).size !== productIds.length) throw ApiError.badRequest('Each product can appear only once per quote');
       const products = await prisma.product.findMany({ where: { id: { in: productIds }, isActive: true } });
       if (products.length !== productIds.length) throw ApiError.badRequest('One or more products not found');
 

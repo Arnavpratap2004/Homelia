@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { verifyAccessToken, AuthPayload } from './auth';
 import { prisma } from './prisma';
+import { handleApiError } from './errors';
 
 export interface AuthenticatedRequest extends NextApiRequest {
   user?: AuthPayload;
@@ -28,18 +29,49 @@ export function withAuth(handler: ApiHandler): ApiHandler {
     }
 
     // Verify user still exists and is active
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-      select: { id: true, role: true, isActive: true },
-    });
+    let user;
+    try {
+      user = await prisma.user.findUnique({
+        where: { id: decoded.userId },
+        select: { id: true, role: true, isActive: true, isVerified: true },
+      });
+    } catch (err) {
+      return handleApiError(err, res);
+    }
 
     if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: 'User not found or inactive' });
     }
 
-    req.user = { userId: user.id, role: user.role };
+    req.user = { userId: user.id, role: user.role, isVerified: user.isVerified };
     return handler(req, res);
   };
+}
+
+/**
+ * Role used for catalogue pricing. Dealer and business prices apply only once an admin
+ * has verified the account, so a fresh sign-up can't unlock trade prices on its own.
+ */
+export function pricingRole(user: AuthPayload | undefined): string | undefined {
+  if (!user) return undefined;
+  if ((user.role === 'DEALER' || user.role === 'B2B_CUSTOMER') && !user.isVerified) return 'RETAIL_CUSTOMER';
+  return user.role;
+}
+
+/**
+ * Decode an optional Bearer token on public routes. Returns undefined for guests or bad tokens.
+ */
+export async function optionalUser(req: NextApiRequest): Promise<AuthPayload | undefined> {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Bearer ')) return undefined;
+  const decoded = verifyAccessToken(header.substring(7));
+  if (!decoded) return undefined;
+  const user = await prisma.user.findUnique({
+    where: { id: decoded.userId },
+    select: { id: true, role: true, isActive: true, isVerified: true },
+  });
+  if (!user || !user.isActive) return undefined;
+  return { userId: user.id, role: user.role, isVerified: user.isVerified };
 }
 
 /**

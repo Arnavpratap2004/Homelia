@@ -3,14 +3,28 @@ import { z } from 'zod';
 import { prisma } from '../../../lib/prisma';
 import { withAdmin, AuthenticatedRequest } from '../../../lib/middleware';
 import { handleApiError, ApiError } from '../../../lib/errors';
-import { generateInvoiceNumber } from '../../../lib/helpers';
-import { getFinancialYear } from '../../../lib/gst';
-import { Prisma } from '@prisma/client';
+import { generateInvoiceNumber, generateOrderNumber } from '../../../lib/helpers';
+import { calculateItemTax, getFinancialYear, getStateCodeFromGSTIN, getStateCodeFromName, splitGST } from '../../../lib/gst';
+import { addressField, emailField, gstinField, nameField, optionalText, phoneField } from '../../../lib/validation';
 
 const manualInvoiceSchema = z.object({
-  customer: z.object({ name: z.string().min(1), email: z.string().email(), phone: z.string().min(10), address: z.any(), gstin: z.string().optional() }),
-  items: z.array(z.object({ productId: z.string().optional(), productName: z.string().min(1), quantity: z.number().positive(), unitPrice: z.number().min(0), taxRate: z.number().min(0) })).min(1),
+  customer: z.object({
+    name: nameField,
+    email: emailField,
+    phone: phoneField,
+    address: addressField,
+    gstin: optionalText(gstinField),
+  }),
+  items: z.array(z.object({
+    productName: z.string().trim().min(1).max(200),
+    // OrderItem.quantity is an integer column
+    quantity: z.number().int('Quantity must be a whole number').positive().max(100000),
+    unitPrice: z.number().min(0).max(10_000_000),
+    taxRate: z.number().min(0).max(28),
+  })).min(1).max(50),
 });
+
+const SELLER_STATE_CODE = process.env.SELLER_STATE_CODE || '27';
 
 async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ success: false, message: 'Method not allowed' }); }
@@ -19,51 +33,58 @@ async function handler(req: AuthenticatedRequest, res: NextApiResponse) {
     if (!parsed.success) return res.status(400).json({ success: false, message: parsed.error.issues[0].message });
     const data = parsed.data;
 
-    const adminUser = await prisma.user.findFirst({ where: { role: 'ADMIN' } });
-    if (!adminUser) throw new ApiError(500, 'No admin user found');
+    // Place of supply decides CGST + SGST (same state) or IGST
+    const buyerStateCode = getStateCodeFromGSTIN(data.customer.gstin || '') || getStateCodeFromName(data.customer.address.state) || SELLER_STATE_CODE;
 
-    let subtotal = 0, totalTax = 0;
-    const orderItemsData = data.items.map(item => {
-      const itemTotal = item.quantity * item.unitPrice;
-      const itemTax = itemTotal * (item.taxRate / 100);
-      subtotal += itemTotal;
-      totalTax += itemTax;
-      return { quantity: item.quantity, unitPrice: new Prisma.Decimal(item.unitPrice), taxRate: new Prisma.Decimal(item.taxRate), taxAmount: new Prisma.Decimal(itemTax), totalPrice: new Prisma.Decimal(itemTotal + itemTax) };
+    let subtotal = 0;
+    let taxTotal = 0;
+    const lines = data.items.map(item => {
+      const line = calculateItemTax(item.quantity, item.unitPrice, item.taxRate);
+      subtotal += line.subtotal;
+      taxTotal += line.taxAmount;
+      return { quantity: item.quantity, unitPrice: item.unitPrice, taxRate: item.taxRate, taxAmount: line.taxAmount, totalPrice: line.totalPrice };
     });
-    const totalAmount = subtotal + totalTax;
+    const gst = splitGST(subtotal, taxTotal, SELLER_STATE_CODE, buyerStateCode);
 
-    let miscProduct = await prisma.product.findFirst({ where: { productCode: 'MISC-001' } });
-    if (!miscProduct) {
-      miscProduct = await prisma.product.create({ data: { name: 'Miscellaneous Item', productCode: 'MISC-001', description: 'Custom/Manual invoice item', brand: 'DURIAN', category: 'DECORATIVE', finish: 'MATTE', texture: 'Solid', thickness: '1mm', sheetSize: '8x4', applications: ['furniture'], isPriceOnRequest: true, stockQuantity: 999999, isActive: true } });
-    }
+    const [orderNumber, financialYear] = [await generateOrderNumber(), getFinancialYear()];
 
-    const order = await prisma.order.create({
-      data: {
-        orderNumber: `MAN-ORD-${Date.now()}`, userId: adminUser.id, status: 'INVOICED',
-        subtotal: new Prisma.Decimal(subtotal), totalTax: new Prisma.Decimal(totalTax), totalAmount: new Prisma.Decimal(totalAmount),
-        billingAddress: { ...data.customer.address, name: data.customer.name, email: data.customer.email, phone: data.customer.phone, gstin: data.customer.gstin },
-        shippingAddress: data.customer.address,
-        items: { create: orderItemsData.map(i => ({ productId: miscProduct!.id, ...i })) },
-        cgst: new Prisma.Decimal(totalTax / 2), sgst: new Prisma.Decimal(totalTax / 2), igst: new Prisma.Decimal(0),
-        notes: `Manual Invoice - Customer: ${data.customer.name}`,
-      },
+    const invoice = await prisma.$transaction(async tx => {
+      // Manual invoices record the sale against the issuing admin
+      const miscProduct = await tx.product.upsert({
+        where: { productCode: 'MISC-001' },
+        // Keep the placeholder out of the public catalogue
+        update: { isActive: false },
+        create: { name: 'Miscellaneous Item', productCode: 'MISC-001', description: 'Custom/Manual invoice item', brand: 'DURIAN', category: 'DECORATIVE', finish: 'MATTE', texture: 'Solid', thickness: '1mm', sheetSize: '8x4', applications: ['furniture'], isPriceOnRequest: true, stockQuantity: 0, isActive: false },
+      });
+
+      const order = await tx.order.create({
+        data: {
+          orderNumber, userId: req.user!.userId, status: 'INVOICED',
+          subtotal: gst.subtotal, cgst: gst.cgst, sgst: gst.sgst, igst: gst.igst, totalTax: gst.totalTax, totalAmount: gst.totalAmount, balanceDue: gst.totalAmount,
+          billingAddress: { ...data.customer.address, name: data.customer.name, email: data.customer.email, phone: data.customer.phone, gstin: data.customer.gstin ?? null },
+          shippingAddress: data.customer.address,
+          items: { create: lines.map(line => ({ productId: miscProduct.id, ...line })) },
+          notes: `Manual invoice for ${data.customer.name}: ${data.items.map(item => item.productName).join(', ')}`.slice(0, 2000),
+        },
+      });
+
+      const invoiceNumber = await generateInvoiceNumber(financialYear, 'INV');
+      return tx.invoice.create({
+        data: {
+          invoiceNumber, financialYear, invoiceType: 'TAX_INVOICE', orderId: order.id,
+          subtotal: gst.subtotal, cgst: gst.cgst, sgst: gst.sgst, igst: gst.igst, totalTax: gst.totalTax, totalAmount: gst.totalAmount,
+          buyerName: data.customer.name, buyerGstin: data.customer.gstin, buyerStateCode,
+          buyerAddress: { ...data.customer.address, email: data.customer.email, phone: data.customer.phone },
+          sellerGstin: process.env.SELLER_GSTIN || '', sellerStateCode: SELLER_STATE_CODE,
+          sellerAddress: { name: process.env.SELLER_NAME, address: process.env.SELLER_ADDRESS, phone: process.env.SELLER_PHONE, email: process.env.SELLER_EMAIL },
+          dueDate: new Date(),
+        },
+      });
     });
 
-    const financialYear = getFinancialYear();
-    const invoiceNumber = await generateInvoiceNumber(financialYear, 'INV');
-    const invoice = await prisma.invoice.create({
-      data: {
-        invoiceNumber, financialYear, invoiceType: 'TAX_INVOICE', orderId: order.id,
-        subtotal: new Prisma.Decimal(subtotal), cgst: new Prisma.Decimal(totalTax / 2), sgst: new Prisma.Decimal(totalTax / 2), igst: new Prisma.Decimal(0),
-        totalTax: new Prisma.Decimal(totalTax), totalAmount: new Prisma.Decimal(totalAmount),
-        buyerName: data.customer.name, buyerGstin: data.customer.gstin, buyerStateCode: '10',
-        buyerAddress: { ...data.customer.address, email: data.customer.email, phone: data.customer.phone },
-        sellerGstin: process.env.SELLER_GSTIN || '', sellerStateCode: process.env.SELLER_STATE_CODE || '27',
-        sellerAddress: { name: process.env.SELLER_NAME, address: process.env.SELLER_ADDRESS, phone: process.env.SELLER_PHONE, email: process.env.SELLER_EMAIL },
-        dueDate: new Date(),
-      },
-    });
+    if (!invoice) throw ApiError.internal('Could not create the invoice');
     res.status(201).json({ success: true, message: 'Manual invoice created', data: invoice });
   } catch (err) { handleApiError(err, res); }
 }
+
 export default withAdmin(handler);

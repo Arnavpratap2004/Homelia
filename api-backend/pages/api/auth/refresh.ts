@@ -4,7 +4,7 @@ import { prisma } from '../../../lib/prisma';
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../../../lib/auth';
 import { handleApiError, ApiError } from '../../../lib/errors';
 
-const refreshSchema = z.object({ refreshToken: z.string() });
+const refreshSchema = z.object({ refreshToken: z.string().min(1).max(2000) });
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -30,7 +30,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const newAccessToken = generateAccessToken(user.id, user.role);
     const newRefreshToken = generateRefreshToken(user.id);
-    await prisma.user.update({ where: { id: user.id }, data: { refreshToken: newRefreshToken } });
+    // Swap only if the presented token is still current, so a replayed token can't mint a second session
+    const swapped = await prisma.user.updateMany({
+      where: { id: user.id, refreshToken: parsed.data.refreshToken },
+      data: { refreshToken: newRefreshToken },
+    });
+    if (swapped.count === 0) throw ApiError.unauthorized('Invalid refresh token');
 
     res.json({ success: true, data: { accessToken: newAccessToken, refreshToken: newRefreshToken } });
   } catch (err) {

@@ -22,18 +22,33 @@ export function calculateGST(
   buyerStateCode: string,
   gstRate: number = DEFAULT_GST_RATE
 ): GSTBreakdown {
-  const taxAmount = subtotal * (gstRate / 100);
+  return splitGST(subtotal, subtotal * (gstRate / 100), sellerStateCode, buyerStateCode);
+}
+
+/**
+ * Split an already-computed tax total into CGST + SGST (same state) or IGST.
+ * Orders pass the sum of their line-item taxes so mixed GST rates add up exactly.
+ */
+export function splitGST(
+  subtotal: number,
+  taxTotal: number,
+  sellerStateCode: string,
+  buyerStateCode: string
+): GSTBreakdown {
+  const taxAmount = roundToTwo(taxTotal);
   const isIntraState = sellerStateCode === buyerStateCode;
 
   if (isIntraState) {
-    const halfTax = roundToTwo(taxAmount / 2);
+    // CGST takes the rounded half and SGST the remainder, so the two always sum to the total
+    const cgst = roundToTwo(taxAmount / 2);
+    const sgst = roundToTwo(taxAmount - cgst);
     return {
       subtotal: roundToTwo(subtotal),
-      cgst: halfTax,
-      sgst: halfTax,
+      cgst,
+      sgst,
       igst: 0,
-      totalTax: roundToTwo(halfTax * 2),
-      totalAmount: roundToTwo(subtotal + halfTax * 2),
+      totalTax: taxAmount,
+      totalAmount: roundToTwo(subtotal + taxAmount),
       gstType: 'INTRA_STATE',
     };
   } else {
@@ -67,9 +82,16 @@ export function roundToTwo(num: number): number {
   return Math.round((num + Number.EPSILON) * 100) / 100;
 }
 
+/** The given instant as a Date whose UTC fields read as Indian Standard Time (UTC+5:30) */
+export function toIST(date: Date = new Date()): Date {
+  return new Date(date.getTime() + 330 * 60_000);
+}
+
 export function getFinancialYear(date: Date = new Date()): string {
-  const month = date.getMonth();
-  const year = date.getFullYear();
+  // Vercel runs in UTC; the Indian financial year turns over at midnight IST on 1 April
+  const ist = toIST(date);
+  const month = ist.getUTCMonth();
+  const year = ist.getUTCFullYear();
   if (month >= 3) {
     return `${year}-${(year + 1).toString().slice(-2)}`;
   } else {
@@ -77,10 +99,21 @@ export function getFinancialYear(date: Date = new Date()): string {
   }
 }
 
+/** GST state code for a state name typed in an address, e.g. "Bihar" -> "10" */
+export function getStateCodeFromName(name: unknown): string | null {
+  if (typeof name !== 'string' || !name.trim()) return null;
+  const wanted = name.trim().toLowerCase().replace(/\s+and\s+/g, ' & ');
+  const match = Object.entries(STATE_CODES).find(([, state]) => state.toLowerCase() === wanted);
+  return match ? match[0] : null;
+}
+
 export function getStateCodeFromGSTIN(gstin: string): string | null {
   if (!gstin || gstin.length < 2) return null;
   const code = gstin.substring(0, 2);
-  const STATE_CODES: Record<string, string> = {
+  return STATE_CODES[code] ? code : null;
+}
+
+const STATE_CODES: Record<string, string> = {
     '01': 'Jammu & Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab',
     '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana',
     '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh',
@@ -93,9 +126,7 @@ export function getStateCodeFromGSTIN(gstin: string): string | null {
     '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala',
     '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman & Nicobar',
     '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh',
-  };
-  return STATE_CODES[code] ? code : null;
-}
+};
 
 export function numberToWords(num: number): string {
   const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',

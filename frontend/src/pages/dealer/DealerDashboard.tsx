@@ -21,9 +21,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { authApi, quotesApi, productsApi, ordersApi, creditApi } from '../../api';
+import { formatAddress } from '../../data/invoice';
 import { formatPrice } from '../../data/products';
 import { editorialImage } from '../../data/storefront';
-import { ConfirmDialog, Drawer, PortalShell, Status, Toast, formatDate, toList, useToast, type PortalNavItem } from '../../components/portal/PortalShell';
+import { ConvertQuoteDialog, Drawer, PortalShell, initialDeliveryAddress, type DeliveryAddress, Status, Toast, formatDate, toList, useToast, type PortalNavItem } from '../../components/portal/PortalShell';
 import './DealerDashboard.css';
 
 type Tab = 'overview' | 'products' | 'orders' | 'quotes' | 'inventory' | 'partner' | 'settings';
@@ -111,6 +112,7 @@ const DealerDashboard = () => {
     const [activeTab, setActiveTab] = useState<Tab>('overview');
     const [panel, setPanel] = useState<Panel>(null);
     const [confirmQuote, setConfirmQuote] = useState<any>(null);
+    const [convertError, setConvertError] = useState<string | null>(null);
     const { toast, notify, dismiss } = useToast();
 
     const [orders, setOrders] = useState<any[]>([]);
@@ -156,7 +158,7 @@ const DealerDashboard = () => {
     const fetchProducts = async () => {
         try {
             const response = await productsApi.list({ limit: 50 });
-            if (response.success) setProducts(toList(response.data).map((p: any) => ({ id: p.id, name: p.name, sku: p.sku || '' })));
+            if (response.success) setProducts(toList(response.data).map((p: any) => ({ id: p.id, name: p.name, sku: p.productCode || '' })));
         } catch (error) {
             console.error('Error fetching products:', error);
         }
@@ -265,28 +267,31 @@ const DealerDashboard = () => {
         }
     };
 
-    const executeConversion = async () => {
+    const openOrder = (order: any) => {
+        setPanel({ kind: 'order', order });
+        ordersApi.getById(order.id)
+            .then(response => setPanel(current => current?.kind === 'order' && current.order.id === order.id ? { kind: 'order', order: { ...order, ...(response.data as object) } } : current))
+            .catch(() => notify('Could not load the full order details. Please try again.', 'error'));
+    };
+
+    const executeConversion = async (address: DeliveryAddress) => {
         if (!confirmQuote) return;
         setIsConverting(true);
-        const fallback = { street: 'Refer to profile', city: 'Refer to profile', state: 'Refer to profile', zip: '000000' };
+        setConvertError(null);
         try {
-            const response = await quotesApi.convertToOrder(confirmQuote.id, {
-                shippingAddress: user?.shippingAddress || fallback,
-                billingAddress: user?.billingAddress || fallback,
+            // Bill to the same address unless the profile already holds a separate billing address
+            await quotesApi.convertToOrder(confirmQuote.id, {
+                shippingAddress: address,
+                billingAddress: user?.billingAddress && typeof user.billingAddress === 'object' ? user.billingAddress : address,
             });
-            if (response.success) {
-                setConfirmQuote(null);
-                setPanel(null);
-                notify('Quote converted to an order.');
-                fetchQuotes();
-                fetchOrders();
-                goTo('orders');
-            } else {
-                notify(response.message || 'Could not convert this quote. Please try again.', 'error');
-            }
-        } catch (error: any) {
-            console.error('Error converting quote:', error);
-            notify(error?.message || 'Could not convert this quote. Please try again.', 'error');
+            setConfirmQuote(null);
+            setPanel(null);
+            notify('Quote converted to an order.');
+            fetchQuotes();
+            fetchOrders();
+            goTo('orders');
+        } catch (error) {
+            setConvertError(error instanceof Error ? error.message : 'Could not convert this quote. Please try again.');
         } finally {
             setIsConverting(false);
         }
@@ -384,7 +389,7 @@ const DealerDashboard = () => {
                                         <ul className="pt-list">
                                             {orders.slice(0, 3).map(order => (
                                                 <li key={order.id}>
-                                                    <button type="button" onClick={() => setPanel({ kind: 'order', order })}>
+                                                    <button type="button" onClick={() => openOrder(order)}>
                                                         <span className="pt-list-main"><strong>{orderNumber(order)}</strong><span>{formatDate(order.createdAt)}</span></span>
                                                         <span className="pt-list-side"><span>{formatPrice(Number(order.totalAmount || 0))}</span><Status value={order.status} /></span>
                                                     </button>
@@ -451,7 +456,7 @@ const DealerDashboard = () => {
                                                         <td>{formatPrice(Number(order.totalAmount || 0))}</td>
                                                         <td><Status value={order.status} /></td>
                                                         <td><Status value={order.paymentStatus} /></td>
-                                                        <td className="pt-cell-action"><button type="button" className="pt-link" onClick={() => setPanel({ kind: 'order', order })}>View <ArrowRight aria-hidden="true" /></button></td>
+                                                        <td className="pt-cell-action"><button type="button" className="pt-link" onClick={() => openOrder(order)}>View <ArrowRight aria-hidden="true" /></button></td>
                                                     </tr>
                                                 ))}
                                             </tbody>
@@ -707,7 +712,7 @@ const DealerDashboard = () => {
                                     <tbody>
                                         {(panel.quote.items || []).map((item: any) => (
                                             <tr key={item.id}>
-                                                <td>{item.product?.name || 'Custom product'}{item.product?.sku && <small className="pt-sku">{item.product.sku}</small>}</td>
+                                                <td>{item.product?.name || 'Custom product'}{item.product?.productCode && <small className="pt-sku">{item.product.productCode}</small>}</td>
                                                 <td>{item.requestedQty} sheets</td>
                                                 <td>{item.quotedPrice ? formatPrice(Number(item.quotedPrice)) : 'Pending'}</td>
                                                 <td>{item.quotedPrice ? formatPrice(Number(item.quotedPrice) * Number(item.requestedQty)) : 'Pending'}</td>
@@ -775,8 +780,7 @@ const DealerDashboard = () => {
                             <section className="pt-drawer-section">
                                 <div className="pt-drawer-section-head"><h3>Delivery address</h3></div>
                                 <p className="pt-note">
-                                    {panel.order.shippingAddress.street}<br />
-                                    {[panel.order.shippingAddress.city, panel.order.shippingAddress.state].filter(Boolean).join(', ')}{panel.order.shippingAddress.zip ? ` ${panel.order.shippingAddress.zip}` : ''}
+                                    {formatAddress(panel.order.shippingAddress)}
                                 </p>
                             </section>
                         )}
@@ -826,9 +830,7 @@ const DealerDashboard = () => {
                 )}
 
                 {confirmQuote && (
-                    <ConfirmDialog title="Convert to an order?" confirmLabel="Convert to order" busyLabel="Converting…" busy={isConverting} onCancel={() => setConfirmQuote(null)} onConfirm={executeConversion}>
-                        Quote <strong>{quoteNumber(confirmQuote)}</strong> will become a firm order at the quoted prices.
-                    </ConfirmDialog>
+                    <ConvertQuoteDialog quoteNumber={quoteNumber(confirmQuote)} initial={initialDeliveryAddress(user?.shippingAddress, user?.companyName || user?.name, user?.phone)} busy={isConverting} error={convertError} onCancel={() => { setConfirmQuote(null); setConvertError(null); }} onConfirm={executeConversion} />
                 )}
 
                 <Toast toast={toast} onDismiss={dismiss} />

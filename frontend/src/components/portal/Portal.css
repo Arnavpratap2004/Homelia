@@ -561,6 +561,12 @@
     animation: pt-rise 200ms ease;
 }
 
+/* Dialog that collects a delivery address before a quote becomes an order */
+.pt-dialog--form { width: min(34rem, 100%); max-height: calc(100svh - 2rem); overflow-y: auto; }
+.pt-dialog--form form { display: grid; gap: 1rem; margin-top: 1.25rem; }
+.pt-dialog-error { display: flex; align-items: flex-start; gap: .5rem; color: #8b2f2a; font-size: .9rem; }
+.pt-dialog-error svg { width: 1.1rem; height: auto; margin-top: .1rem; }
+
 .pt-dialog h2 { font-size: 1.875rem; }
 .pt-dialog p { margin-top: .6rem; color: var(--pt-muted); line-height: 1.55; }
 .pt-dialog p strong { color: var(--pt-ink); }

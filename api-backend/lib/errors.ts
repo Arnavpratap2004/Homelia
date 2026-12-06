@@ -32,7 +32,15 @@ export class ApiError extends Error {
 }
 
 export function handleApiError(err: unknown, res: NextApiResponse) {
-  console.error('API Error:', err);
+  // Log the error type and code only: Prisma messages can echo query arguments such as password hashes
+  const logged = err as { name?: string; code?: string; message?: string; meta?: unknown };
+  if (err instanceof ApiError) {
+    if (err.statusCode >= 500) console.error('API Error:', err.message);
+  } else if (logged?.name?.startsWith('PrismaClient')) {
+    console.error('API Error:', logged.name, logged.code ?? '', logged.meta ?? '');
+  } else {
+    console.error('API Error:', err);
+  }
 
   if (err instanceof ApiError) {
     return res.status(err.statusCode).json({
@@ -60,6 +68,21 @@ export function handleApiError(err: unknown, res: NextApiResponse) {
         code: 'NOT_FOUND',
       });
     }
+    if (prismaErr.code === 'P2003') {
+      return res.status(409).json({
+        success: false,
+        message: 'This record is linked to other records and cannot be changed this way',
+        code: 'RELATED_RECORDS',
+      });
+    }
+    // Malformed ids (for example a non-UUID path segment) shouldn't surface as server errors
+    if (prismaErr.code === 'P2023') {
+      return res.status(404).json({ success: false, message: 'Record not found', code: 'NOT_FOUND' });
+    }
+  }
+
+  if (prismaErr.name === 'PrismaClientValidationError') {
+    return res.status(400).json({ success: false, message: 'Invalid request', code: 'INVALID_REQUEST' });
   }
 
   return res.status(500).json({

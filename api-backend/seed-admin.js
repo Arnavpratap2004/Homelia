@@ -7,8 +7,13 @@ const bcrypt = require('bcryptjs');
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DIRECT_DATABASE_URL || process.env.DATABASE_URL }) });
 
 async function main() {
-  const email = 'admin@homelia.in';
-  const password = 'Admin@123';
+  // Usage: ADMIN_EMAIL=you@homelia.in ADMIN_PASSWORD='a long unique password' node seed-admin.js
+  const email = (process.env.ADMIN_EMAIL || 'admin@homelia.in').toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password || password.length < 12) {
+    console.error('Set ADMIN_PASSWORD (12+ characters) in the environment. It is never stored in this file.');
+    process.exit(1);
+  }
 
   const existingUser = await prisma.user.findUnique({ where: { email } });
 
@@ -35,8 +40,7 @@ async function main() {
     console.log('✅ Updated admin user:', email);
   }
 
-  console.log('\n📧 Email:    admin@homelia.in');
-  console.log('🔑 Password: Admin@123');
+  console.log('Admin email:', email);
 }
 
 main()
