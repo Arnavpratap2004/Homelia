@@ -43,7 +43,7 @@ function Footer() {
                         <address>
                             <a href="tel:+919835268202"><Phone size={20} /> +91 98352 68202</a>
                             <a href="mailto:prabhatkumarbxr@gmail.com"><Mail size={20} /> prabhatkumarbxr@gmail.com</a>
-                            <a href="https://maps.google.com/?q=RPS+More+Patna+Bihar" target="_blank" rel="noopener noreferrer"><MapPin size={21} /> Near RPS More, Patna, Bihar</a>
+                            <a href="https://maps.google.com/?q=RPS+More+Patna+Bihar" target="_blank" rel="noopener noreferrer"><MapPin size={21} /> Near RPS More, Patna, Bihar 801503</a>
                         </address>
                     </div>
                     <nav aria-labelledby="footer-explore"><h2 id="footer-explore">Explore</h2><ul>{explore.map(([label, to]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul></nav>

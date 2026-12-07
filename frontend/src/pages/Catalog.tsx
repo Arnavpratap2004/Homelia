@@ -9,6 +9,7 @@ import { durianCollections } from '../data/durian';
 import { rockstarCollections } from '../data/rockstar';
 import CatalogFilters, { catalogBrandName, catalogFinishes, type CatalogFilterState } from './CatalogFilters';
 import Wishlist from './Wishlist';
+import { isNarrowingQuery, popularSearches, searchProducts } from '../data/search';
 import './Catalog.css';
 
 const batchSize = 24;
@@ -57,7 +58,7 @@ function ExploreCatalog() {
     const collection = durian || rockstar;
     const q = params.get('q') || '';
     const sort = sortOptions.find(option => option.id === params.get('sort'))?.id || 'featured';
-    const source = liveProducts ?? seedProducts;
+    const source = liveProducts?.length ? liveProducts : seedProducts;
 
     useEffect(() => {
         let cancelled = false;
@@ -81,15 +82,18 @@ function ExploreCatalog() {
         return () => { cancelled = true; };
     }, []);
 
+    const narrowing = isNarrowingQuery(q);
     const results = useMemo(() => {
-        const search = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-        return source.filter(product => {
+        const filtered = source.filter(product => {
             const text = [product.name, product.sku, product.texture, product.finish, product.brand, ...(product.emotionTags || [])].join(' ');
             return (!category || product.category === category.id) && (!filters.brands.length || filters.brands.includes(product.brand))
                 && (!filters.finishes.length || filters.finishes.includes(product.finish)) && (!mood || mood.match.test(text))
-                && (!collection || collection.matches(product)) && (!texture || matchesTexture(product, texture))
-                && search.every(term => text.toLowerCase().includes(term));
-        }).sort((a, b) => {
+                && (!collection || collection.matches(product)) && (!texture || matchesTexture(product, texture));
+        });
+        const matched = searchProducts(filtered, q);
+        // A real search keeps its best matches first unless the shopper picks another order
+        if (narrowing && sort === 'featured') return matched;
+        return [...matched].sort((a, b) => {
             if (sort === 'name') return a.name.localeCompare(b.name);
             if (sort === 'price-low' || sort === 'price-high') {
                 if (a.price === null || b.price === null) return Number(a.price === null) - Number(b.price === null);
@@ -98,7 +102,7 @@ function ExploreCatalog() {
             return (openingSkus.get(a.sku) ?? openingSkus.size) - (openingSkus.get(b.sku) ?? openingSkus.size)
                 || Number(b.featured) - Number(a.featured);
         });
-    }, [source, q, category, filters, mood, sort, collection, texture]);
+    }, [source, q, narrowing, category, filters, mood, sort, collection, texture]);
 
     useEffect(() => { setVisibleCount(batchSize); }, [params]);
 
@@ -174,7 +178,7 @@ function ExploreCatalog() {
                 <div className="catalog-toolbar">
                     <label className="catalog-search">
                         <span className="sr-only">Search laminates</span><Search size={22} strokeWidth={1.7} aria-hidden="true" />
-                        <input ref={searchInput} type="search" placeholder="Search by name, texture or SKU" value={q} onChange={event => update('q', event.target.value, true)} />
+                        <input ref={searchInput} type="search" placeholder="Search woodgrain, marble, kitchen…" value={q} onChange={event => update('q', event.target.value, true)} />
                     </label>
                     <button ref={filterTrigger} type="button" className="catalog-filter-toggle" aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
                         <SlidersHorizontal size={22} strokeWidth={1.7} aria-hidden="true" />Filters{chips.length > 0 && <span className="catalog-filter-count">{chips.length}</span>}
@@ -186,6 +190,7 @@ function ExploreCatalog() {
                         </select><ChevronDown size={17} aria-hidden="true" />
                     </span></label>
                 </div>
+                {q.trim() && !narrowing && <p className="catalog-search-note">Mica and sunmica are other names for laminates, so every finish is shown. Try a colour, texture or room such as <em>walnut</em>, <em>marble</em> or <em>kitchen</em>.</p>}
                 {chips.length > 0 && <div className="catalog-chips catalog-applied" role="group" aria-label="Applied filters">
                     {chips.map(chip => <button type="button" key={`${chip.key}-${chip.value}`} aria-label={`Remove ${chip.label} filter`}
                         onClick={() => removeFilter(chip.key, chip.value)}>{chip.label}<X size={15} aria-hidden="true" /></button>)}
@@ -202,7 +207,15 @@ function ExploreCatalog() {
                     <div className="store-catalog-empty">
                         <Search size={29} strokeWidth={1.4} aria-hidden="true" />
                         <h2>No matching laminates</h2>
-                        <p>Try a different search or filter, or ask us to help find a finish.</p>
+                        <p>{q.trim() ? <>Nothing matches “{q.trim()}”. Try a popular search, or ask us to help find a finish.</> : 'Try a different filter, or ask us to help find a finish.'}</p>
+                        <ul className="catalog-chips catalog-suggestions" aria-label="Popular searches">
+                            {popularSearches.map(term => <li key={term}><button type="button" onClick={() => {
+                                const next = new URLSearchParams(latestParams.current);
+                                filterKeys.forEach(key => next.delete(key));
+                                next.set('q', term.toLowerCase());
+                                commitParams(next);
+                            }}>{term}</button></li>)}
+                        </ul>
                         <div>
                             {(q || chips.length > 0) && <button className="editorial-link" type="button" onClick={() => clearFilters(true)}>Clear search and filters</button>}
                             <Link to="/contact" className="editorial-link">Contact us <ArrowRight size={18} aria-hidden="true" /></Link>

@@ -173,6 +173,28 @@ function Home() {
                 </div>
             </section>
 
+            <section className="home-local store-wrap" aria-labelledby="home-local-title">
+                <div className="home-local-copy">
+                    <p className="home-eyebrow">Showroom in Patna</p>
+                    <h2 id="home-local-title">Laminates &amp; sunmica in <em>Patna</em></h2>
+                    <p>Choose laminates for your home interior in person. Our showroom near RPS More carries Durian and Rockstar sheets, from woodgrain and marble looks to high gloss, for kitchens, wardrobes, beds, doors and wall panels.</p>
+                    <p>Homeowners, interior designers, carpenters and contractors across Patna and Bihar buy from us at dealer rates, with GST invoices and delivery anywhere in India.</p>
+                    <div className="home-actions">
+                        <Link to="/contact#visit-patna" className="home-primary">Visit the showroom <ArrowRight size={18} /></Link>
+                        <a href="tel:+919835268202" className="editorial-link">Call +91 98352 68202</a>
+                    </div>
+                </div>
+                <dl className="home-local-facts">
+                    <div><dt>Address</dt><dd>Near RPS More, Patna, Bihar 801503</dd></div>
+                    <div><dt>Open</dt><dd>Monday–Saturday, 9:00 AM–7:00 PM</dd></div>
+                    <div><dt>Popular in Patna homes</dt><dd>
+                        {[["Woodgrain", "woodgrain"], ["Marble & stone", "marble"], ["High gloss", "high gloss"], ["Kitchen", "kitchen"], ["Wardrobe", "wardrobe"]].map(([label, q], index) => (
+                            <span key={q}>{index > 0 && " · "}<Link to={`/catalog?q=${encodeURIComponent(q)}`}>{label}</Link></span>
+                        ))}
+                    </dd></div>
+                </dl>
+            </section>
+
             <section className="home-dark" aria-labelledby="home-benefits-title">
                 <div className="home-benefits store-wrap">
                     <h2 id="home-benefits-title">Why Homelia</h2>

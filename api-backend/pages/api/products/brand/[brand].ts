@@ -14,7 +14,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!Object.values(Brand).includes(brand)) throw ApiError.notFound('Brand not found');
     const limit = clampTake(req.query.limit, 20);
     const products = await prisma.product.findMany({
-      where: { brand, isActive: true },
+      where: { brand, isActive: true, productCode: { not: 'MISC-001' } },
       take: limit,
       orderBy: [{ isFeatured: 'desc' }, { isBestseller: 'desc' }, { name: 'asc' }],
       select: {

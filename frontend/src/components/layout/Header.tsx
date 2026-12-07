@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, ChevronDown, Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useSaved } from '../../context/SavedContext';
 import { useAuth } from '../../context/AuthContext';
-import { brands } from '../../data/products';
+import { brands, products } from '../../data/products';
+import { isNarrowingQuery, popularSearches, searchProducts } from '../../data/search';
 import { editorialImage, wishlistPath } from '../../data/storefront';
 import './Header.css';
 
@@ -23,6 +24,8 @@ function Header() {
     const searchDialog = useRef<HTMLDialogElement>(null);
     const searchInput = useRef<HTMLInputElement>(null);
     const navDialog = useRef<HTMLDialogElement>(null);
+    const matches = useMemo(() => (isNarrowingQuery(query) ? searchProducts(products, query) : []), [query]);
+    const brandLabel = (id: string) => brands.find(brand => brand.id === id)?.name.replace(' Laminates', '') ?? id;
     const profile = !isAuthenticated ? '/login' : user?.role === 'ADMIN' ? '/admin' : user?.role === 'DEALER' ? '/dealer' : '/dashboard';
 
     useEffect(() => {
@@ -104,10 +107,27 @@ function Header() {
                     <h2 id="store-search-title">Find your finish</h2>
                     <form onSubmit={submitSearch} role="search" className="store-search-form">
                         <label className="sr-only" htmlFor="store-search-query">Search laminates</label>
-                        <input ref={searchInput} id="store-search-query" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search by name, texture, or SKU" />
+                        <input ref={searchInput} id="store-search-query" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Try walnut, marble or kitchen" autoComplete="off" aria-describedby="store-search-status" />
                         <button className="store-icon" type="submit" aria-label="Search laminates"><ArrowRight /></button>
                     </form>
-                    <p>Try <Link to="/catalog?q=walnut">walnut</Link>, <Link to="/catalog?q=stone">stone</Link>, or <Link to="/catalog?q=matte">matte</Link>.</p>
+                    <p id="store-search-status" className="sr-only" role="status">{isNarrowingQuery(query) ? `${matches.length} ${matches.length === 1 ? 'laminate matches' : 'laminates match'}` : ''}</p>
+                    {matches.length > 0 ? (
+                        <>
+                            <ul className="store-search-results" aria-label="Matching laminates">
+                                {matches.slice(0, 5).map(product => (
+                                    <li key={product.id}><Link to={`/product/${product.id}`}>
+                                        <span className="store-search-swatch" style={{ background: product.colors[0] }} aria-hidden="true" />
+                                        <span><strong>{product.name}</strong><small>{brandLabel(product.brand)} · {product.texture}</small></span>
+                                    </Link></li>
+                                ))}
+                            </ul>
+                            <Link to={`/catalog?${new URLSearchParams({ q: query.trim() })}`} className="store-search-all">See all {matches.length} {matches.length === 1 ? 'result' : 'results'} <ArrowRight size={16} aria-hidden="true" /></Link>
+                        </>
+                    ) : (
+                        <p>{isNarrowingQuery(query) ? <>No laminate matches “{query.trim()}”. Try </> : 'Popular: '}
+                            {popularSearches.slice(0, 4).map((term, index) => <span key={term}>{index > 0 && ', '}<Link to={`/catalog?q=${encodeURIComponent(term.toLowerCase())}`}>{term.toLowerCase()}</Link></span>)}.
+                        </p>
+                    )}
                 </div>
             </dialog>
 

@@ -27,6 +27,7 @@ import DealerDashboard from './pages/dealer/DealerDashboard';
 import DealerLogin from './pages/dealer/DealerLogin';
 import BusinessLogin from './pages/BusinessLogin';
 import ScrollToTop from './components/ScrollToTop';
+import RouteMeta from './components/RouteMeta';
 
 const BrandPage = lazy(() => import('./pages/BrandPage'));
 const DurianPage = lazy(() => import('./pages/DurianPage'));
@@ -64,6 +65,7 @@ function App() {
     return (
         <Router>
             <ScrollToTop />
+            <RouteMeta />
             <AuthProvider>
                 <SavedProvider>
                   <CartProvider>

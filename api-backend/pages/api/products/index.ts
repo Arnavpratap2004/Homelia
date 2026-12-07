@@ -61,7 +61,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc', ...filters } = parsed.data;
       const { skip, take } = getPaginationParams({ page, limit });
 
-      const where: any = { isActive: true };
+      // MISC-001 is the placeholder line used for manual invoices
+      const where: any = { isActive: true, productCode: { not: 'MISC-001' } };
       if (filters.brand) where.brand = filters.brand;
       if (filters.category) where.category = filters.category;
       if (filters.finish) where.finish = filters.finish;

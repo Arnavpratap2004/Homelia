@@ -39,7 +39,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     if (req.method === 'GET') {
       // Public route: retail price only, and hidden (soft-deleted) products stay hidden
-      const product = await prisma.product.findFirst({ where: { id, isActive: true }, select: PUBLIC_PRODUCT_SELECT });
+      const product = await prisma.product.findFirst({ where: { id, isActive: true, productCode: { not: 'MISC-001' } }, select: PUBLIC_PRODUCT_SELECT });
       if (!product) throw ApiError.notFound('Product not found');
       return res.json({ success: true, data: product });
     }

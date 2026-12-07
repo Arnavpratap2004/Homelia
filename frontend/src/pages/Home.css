@@ -102,6 +102,17 @@
 .home-closing .home-scene-description { margin-top: clamp(1rem, 1.7vw, 1.5rem); }
 .home-hero :focus-visible, .home-closing :focus-visible, .home-dark :focus-visible { outline-color: var(--store-gold-light); }
 
+/* Patna showroom: light band with the address facts beside the copy */
+.home-local { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: center; gap: clamp(1.5rem, 4vw, 3.5rem); padding-block: var(--store-section-space); border-top: 1px solid var(--store-line); }
+.home-local-copy > p:not(.home-eyebrow) { max-width: 60ch; margin-top: .75rem; font-size: clamp(.9375rem, 1.05vw, 1rem); line-height: 1.6; }
+.home-local-copy h2 { margin-top: -.25rem; }
+.home-local .home-primary { background: var(--store-ink); color: var(--store-paper); }
+.home-local .home-primary:hover { background: var(--store-wine); }
+.home-local-facts { display: grid; margin: 0; border-top: 1px solid var(--store-line); }
+.home-local-facts > div { padding-block: clamp(.8rem, 1.3vw, 1.1rem); border-bottom: 1px solid var(--store-line); }
+.home-local-facts dt { color: var(--store-muted); font-size: .75rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; }
+.home-local-facts dd { margin: .35rem 0 0; font: 600 clamp(1.125rem, 1.45vw, 1.3125rem)/1.3 var(--font-heading); }
+.home-local-facts dd a { color: var(--store-wine); text-decoration: underline; text-underline-offset: .2em; }
 @media (min-width: 801px) {
     /* The stats keep their own height; the photo fills the rest of the opening screen. */
     .home-opening { display: grid; grid-template-rows: 1fr auto; min-height: min(calc(100svh - var(--store-header-height) - 1px), 75vw); }
@@ -116,6 +127,7 @@
     .home-hero::before, .home-closing::before { background: linear-gradient(90deg, #160f09d4, #160f0994 42%, #160f0910 81%); }
 }
 @media (max-width: 800px) {
+    .home-local { grid-template-columns: minmax(0, 1fr); }
     .home-hotspot { display: none; }
     .home-hero-inner { min-height: clamp(25rem, 64svh, 31rem); }
     .home-hero-copy { padding-bottom: 0; }

@@ -67,6 +67,9 @@
 .store-catalog-empty { display: grid; justify-items: center; gap: .75rem; text-align: center; padding: clamp(2.5rem, 6.5vw, 6rem) .5rem; }
 .store-catalog-empty h2 { font-size: var(--store-section-title-size); font-weight: 600; }
 .store-catalog-empty > div { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .6rem 1.5rem; }
+.catalog-suggestions { justify-content: center; margin: .25rem 0 .5rem; padding: 0; list-style: none; }
+.catalog-search-note { padding-top: .7rem; color: var(--store-muted); font-size: .875rem; line-height: 1.5; }
+.catalog-search-note em { color: var(--store-ink); font-style: normal; font-weight: 500; }
 .store-catalog-more { display: flex; margin: 2rem auto 0; }
 
 .catalog-filter-dialog {

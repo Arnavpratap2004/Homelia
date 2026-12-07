@@ -11,7 +11,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const limit = clampTake(req.query.limit, 10);
     const products = await prisma.product.findMany({
-      where: { isBestseller: true, isActive: true },
+      where: { isBestseller: true, isActive: true, productCode: { not: 'MISC-001' } },
       take: limit,
       select: { id: true, name: true, productCode: true, brand: true, category: true, price: true, images: true, colors: true },
     });

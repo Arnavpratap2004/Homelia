@@ -36,7 +36,8 @@ export function storefrontProduct(value: unknown): Product | undefined {
     const id = text('id');
     const name = text('name');
     const sku = text('productCode') || text('sku');
-    if (!id || !name || !sku) return;
+    // MISC-001 is the placeholder line used for manual invoices, never a product to sell
+    if (!id || !name || !sku || sku === 'MISC-001') return;
     const known = products.find(product => product.sku === sku);
     const rawPrice = row.price;
     const convertedPrice = (typeof rawPrice === 'number' || (typeof rawPrice === 'string' && rawPrice.trim()))

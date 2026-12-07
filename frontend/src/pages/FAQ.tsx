@@ -28,6 +28,26 @@ const FAQ = () => {
     const faqs: FAQItem[] = [
         {
             category: 'orders',
+            question: 'Where can I buy laminates and sunmica in Patna?',
+            answer: 'Visit the Homelia showroom near RPS More, Patna, Bihar 801503, Monday to Saturday from 9 AM to 7 PM, or call +91 98352 68202. We are an authorized distributor of Durian and Rockstar laminates, so you can see full sheets and samples before you buy.'
+        },
+        {
+            category: 'products',
+            question: 'Is sunmica the same as laminate?',
+            answer: 'Yes. "Sunmica" and "mica" are everyday names for decorative laminate sheets. They are the same product: a thin, hard-wearing surface pressed onto plywood or MDF for furniture, kitchens and wardrobes.'
+        },
+        {
+            category: 'products',
+            question: 'Which laminates are best for home interiors?',
+            answer: 'For kitchens, choose a moisture-resistant suede, matte or high-gloss laminate. Woodgrain and soft matte finishes suit wardrobes and beds. Marble and stone looks work for wall panels and tabletops. Our Patna team can suggest finishes for each room when you visit or call.'
+        },
+        {
+            category: 'orders',
+            question: 'Do you deliver laminates within Patna and across Bihar?',
+            answer: 'Yes. We deliver across Patna and the rest of Bihar, and to cities across India. Freight is estimated at checkout and confirmed with your order.'
+        },
+        {
+            category: 'orders',
             question: 'What is the minimum order quantity (MOQ)?',
             answer: 'The MOQ varies by product but is typically 10-20 sheets per design. For bulk orders above 100 sheets, we offer special pricing. Check each product page for specific MOQ requirements.'
         },

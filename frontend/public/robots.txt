@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dealer
+Disallow: /dashboard
+Disallow: /business/login
+Disallow: /cart
+Disallow: /checkout
+Disallow: /login
+Disallow: /logout
+
+Sitemap: https://www.homelia.studio/sitemap.xml
