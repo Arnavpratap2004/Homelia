@@ -45,7 +45,7 @@ test('Rockstar collections narrow the shop and featured finishes still save and 
     await product.getByRole('button', { name: 'Add to cart' }).click();
     await product.getByRole('link', { name: 'View cart' }).click();
     await expect(page.getByRole('heading', { name: bronze })).toBeVisible();
-    await expect(page.getByText('1 finish · 10 sheets')).toBeVisible();
+    await expect(page.getByText('1 finish · 1 sheet')).toBeVisible();
     await page.getByRole('link', { name: 'View saved finishes' }).click();
     await expect(page.getByRole('heading', { name: bronze })).toBeVisible();
 });

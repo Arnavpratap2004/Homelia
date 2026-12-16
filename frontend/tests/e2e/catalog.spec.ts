@@ -26,7 +26,7 @@ test('Laminates opens with the sample banner, toolbar, and the first three order
     await card.getByRole('button', { name: 'Add to cart' }).click();
     await card.getByRole('link', { name: 'View cart' }).click();
     await expect(page.getByRole('heading', { name: walnut })).toBeVisible();
-    await expect(page.getByText('1 finish · 10 sheets')).toBeVisible();
+    await expect(page.getByText('1 finish · 1 sheet')).toBeVisible();
 });
 
 test('drawer stages changes, dismisses without applying, and writes shareable multi-select filters', async ({ page }) => {
@@ -81,7 +81,7 @@ test('laminate search and sort work with application and mood; quote-only produc
     await expect(sort).toHaveValue('price-low');
     const product = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Fire Shield FR' }) });
     await expect(product.getByText('Price on request')).toBeVisible();
-    await expect(product.getByText('Min. 20 sheets')).toBeVisible();
+    await expect(product.getByText('From 1 sheet')).toBeVisible();
     await product.getByRole('link', { name: 'Get a quote' }).click();
     await expect(page.getByRole('checkbox', { name: 'Rockstar' })).toBeChecked();
     await expect(page.getByLabel('Products or finishes')).toHaveValue('Fire Shield FR (ROC-FR-001)');

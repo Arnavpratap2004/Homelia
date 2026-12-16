@@ -60,15 +60,15 @@ test('mobile wishlist starter and minimum-order cart are usable at 320px', async
     await expect(page.getByRole('heading', { level: 1, name: 'Saved finishes' })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     const card = page.locator('.wishlist-card');
-    await card.getByRole('button', { name: 'Add 10 sheets' }).click();
+    await card.getByRole('button', { name: 'Add 1 sheet' }).click();
     await expect(card.getByRole('link', { name: 'View cart' })).toBeFocused();
     await card.getByRole('link', { name: 'View cart' }).click();
     const order = page.getByRole('complementary', { name: 'Order summary' });
     const decrease = page.getByRole('button', { name: `Decrease ${walnut} quantity` });
     await expect(decrease).toBeDisabled();
-    await expect(order.getByText('₹28,910', { exact: true })).toBeVisible();
+    await expect(order.getByText('₹2,891', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: `Increase ${walnut} quantity` }).click();
-    await expect(order.getByText('₹31,801', { exact: true })).toBeVisible();
+    await expect(order.getByText('₹5,782', { exact: true })).toBeVisible();
     await decrease.click();
     await expect(decrease).toBeDisabled();
     await expect(order.getByRole('link', { name: 'Proceed to checkout' })).toHaveAttribute('href', '/checkout');

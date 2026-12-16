@@ -4,7 +4,7 @@ import { ArrowRight, Check, Heart, ShoppingBag } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useSaved } from '../context/SavedContext';
 import { formatPrice, type Product } from '../data/products';
-import { canOrder, cartEntry, quoteFor } from '../data/storefront';
+import { canOrder, cartEntry, quoteFor, sheetCount } from '../data/storefront';
 import './ProductCard.css';
 
 export function ProductImage({ product, className, src = product.images[0], eager = false }: {
@@ -51,13 +51,13 @@ const ProductCard = ({ product, viewMode = 'grid', presentation, imageSrc, eager
                 {viewMode === 'list' && product.description && <p className="pc-description">{product.description}</p>}
                 <div className="pc-purchase">
                     <span className="pc-price">{catalog && product.price === null ? 'Price on request' : formatPrice(product.price)}{product.price !== null && <span> / sheet</span>}</span>
-                    <span className="pc-moq">Min. {product.moq} sheets</span>
+                    <span className="pc-moq">From {sheetCount(product.moq)}</span>
                     {inCart ? (
                         <Link to="/cart" className="editorial-link pc-order"><Check size={16} /> View cart</Link>
                     ) : canOrder(product) ? (
                         <button className="editorial-link pc-order quick-add-btn" type="button" onClick={() => {
                             addToCart(cartEntry(product));
-                            setAnnouncement(`${product.moq} sheets of ${product.name} added to cart.`);
+                            setAnnouncement(`${sheetCount(product.moq)} of ${product.name} added to cart.`);
                         }}>{bagIcon && <ShoppingBag size={19} aria-hidden="true" />} Add to cart {!bagIcon && <ArrowRight size={17} aria-hidden="true" />}</button>
                     ) : (
                         <Link to={quoteFor(product)} className="editorial-link pc-order">Get a quote <ArrowRight size={17} /></Link>

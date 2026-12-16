@@ -49,7 +49,7 @@ const FAQ = () => {
         {
             category: 'orders',
             question: 'What is the minimum order quantity (MOQ)?',
-            answer: 'The MOQ varies by product but is typically 10-20 sheets per design. For bulk orders above 100 sheets, we offer special pricing. Check each product page for specific MOQ requirements.'
+            answer: 'Retail orders are available from 1 sheet. Wholesale orders get special bulk pricing, and for orders above 100 sheets we offer our best rates. Contractors and dealers can request a quotation for their project.'
         },
         {
             category: 'orders',

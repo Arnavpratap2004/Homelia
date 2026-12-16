@@ -91,7 +91,7 @@ function productJsonLd(product: Product, path: string): Record<string, unknown> 
 
 const PAGES: Record<string, Omit<PageMeta, 'path'>> = {
     '/': {
-        title: 'Laminates & Sunmica in Patna | Durian & Rockstar Dealer – Homelia',
+        title: 'Laminates, Sunmica & Plywood in Patna | Homelia Laminates',
         description: 'Homelia is an authorized Durian and Rockstar laminate dealer in Patna. Visit our showroom near RPS More for sunmica, woodgrain, marble and gloss laminates for home interiors.',
     },
     '/catalog': {

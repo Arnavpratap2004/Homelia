@@ -5,7 +5,7 @@ import { ProductImage } from '../components/ProductCard';
 import { useCart } from '../context/CartContext';
 import { useSaved } from '../context/SavedContext';
 import { brands, categories, finishOptions, formatPrice, products, type Product } from '../data/products';
-import { canOrder, cartEntry, editorialImage, highPriority, matchesTexture, moods, quoteFor, textureGroups } from '../data/storefront';
+import { canOrder, cartEntry, editorialImage, highPriority, matchesTexture, moods, quoteFor, sheetCount, textureGroups } from '../data/storefront';
 import './Basket.css';
 import './Wishlist.css';
 
@@ -22,7 +22,7 @@ function WishlistCard({ product, onRemove }: { product: Product; onRemove: () =>
     const focusCart = useRef(false);
     const [announcement, setAnnouncement] = useState('');
     const productPath = `/product/${product.id}`;
-    const sheets = product.moq === 1 ? 'sheet' : 'sheets';
+    const sheets = sheetCount(product.moq);
 
     useEffect(() => {
         if (inCart && focusCart.current) {
@@ -48,12 +48,12 @@ function WishlistCard({ product, onRemove }: { product: Product; onRemove: () =>
                     <button type="button" className="basket-cta" onClick={() => {
                         focusCart.current = true;
                         addToCart(cartEntry(product));
-                        setAnnouncement(`${product.moq} ${sheets} of ${product.name} added to cart.`);
-                    }}><ShoppingBag size={21} aria-hidden="true" /> Add {product.moq} {sheets}</button>
+                        setAnnouncement(`${sheets} of ${product.name} added to cart.`);
+                    }}><ShoppingBag size={21} aria-hidden="true" /> Add {sheets}</button>
                 ) : (
                     <Link to={quoteFor(product)} className="basket-cta">Request a quote <ArrowRight size={18} aria-hidden="true" /></Link>
                 )}
-                <span className="wishlist-moq">Minimum {product.moq} {sheets}</span>
+                <span className="wishlist-moq">From {sheets}</span>
             </div>
             <p className="sr-only" role="status">{announcement}</p>
         </article>

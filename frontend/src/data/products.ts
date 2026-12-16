@@ -127,7 +127,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['wardrobe', 'furniture', 'office'],
         price: 2450,
-        moq: 10,
+        moq: 1,
         hsnCode: '4823',
         description: 'Premium American Walnut pattern with rich, warm tones. Perfect for creating elegant furniture and wardrobes with a classic wood aesthetic.',
         technicalSpecs: {
@@ -158,7 +158,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['kitchen', 'wardrobe', 'furniture'],
         price: 2680,
-        moq: 10,
+        moq: 1,
         hsnCode: '4823',
         description: 'Light Nordic Oak finish with subtle grain patterns. Ideal for Scandinavian-inspired interiors and modern minimalist designs.',
         technicalSpecs: {
@@ -189,7 +189,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['wall-panels', 'office', 'furniture'],
         price: 2890,
-        moq: 10,
+        moq: 1,
         hsnCode: '4823',
         description: 'Deep charcoal slate texture with authentic stone-like finish. Perfect for accent walls and contemporary office spaces.',
         technicalSpecs: {
@@ -220,7 +220,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['kitchen', 'wardrobe', 'furniture'],
         price: 3200,
-        moq: 10,
+        moq: 1,
         hsnCode: '4823',
         description: 'Ultra-reflective pure white high gloss laminate. Creates stunning modern kitchens and premium wardrobe finishes.',
         technicalSpecs: {
@@ -251,7 +251,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['exterior', 'wall-panels'],
         price: null,
-        moq: 25,
+        moq: 1,
         hsnCode: '4823',
         description: 'Weather-resistant exterior grade laminate with teak wood finish. UV resistant and ideal for outdoor cladding applications.',
         technicalSpecs: {
@@ -282,7 +282,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['wall-panels', 'furniture', 'office'],
         price: null,
-        moq: 20,
+        moq: 1,
         hsnCode: '4823',
         description: 'High-density compact laminate panel with solid white core. Self-supporting structural panel for partitions and furniture.',
         technicalSpecs: {
@@ -314,7 +314,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['wall-panels', 'office', 'furniture'],
         price: 2550,
-        moq: 10,
+        moq: 1,
         hsnCode: '4823',
         description: 'Industrial-chic concrete texture with subtle variations. Perfect for loft-style interiors and modern office spaces.',
         technicalSpecs: {
@@ -345,7 +345,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['kitchen', 'wardrobe', 'furniture'],
         price: 2780,
-        moq: 10,
+        moq: 1,
         hsnCode: '4823',
         description: 'Deep black laminate with silky smooth finish. Anti-fingerprint surface for luxurious modern kitchens and wardrobes.',
         technicalSpecs: {
@@ -376,7 +376,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['wall-panels', 'furniture', 'doors'],
         price: 3100,
-        moq: 10,
+        moq: 1,
         hsnCode: '4823',
         description: 'Stunning bronze metallic finish with subtle shimmer. Creates dramatic accent surfaces for luxury interiors.',
         technicalSpecs: {
@@ -407,7 +407,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['wardrobe', 'furniture', 'office'],
         price: 2390,
-        moq: 10,
+        moq: 1,
         hsnCode: '4823',
         description: 'Rich tropical teak woodgrain with warm golden undertones. Classic choice for traditional and contemporary furniture.',
         technicalSpecs: {
@@ -438,7 +438,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['wall-panels', 'furniture', 'wardrobe'],
         price: 2650,
-        moq: 10,
+        moq: 1,
         hsnCode: '4823',
         description: 'Elegant linen fabric texture in neutral beige. Adds warmth and sophistication to any interior space.',
         technicalSpecs: {
@@ -469,7 +469,7 @@ export const products: Product[] = [
         sheetSize: '8x4',
         applications: ['office', 'wall-panels'],
         price: null,
-        moq: 20,
+        moq: 1,
         hsnCode: '4823',
         description: 'Fire-retardant laminate meeting Class 1 fire rating. Essential for commercial spaces and public buildings.',
         technicalSpecs: {

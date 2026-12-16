@@ -6,7 +6,7 @@ import { ProductImage } from '../components/ProductCard';
 import { useCart } from '../context/CartContext';
 import { useSaved } from '../context/SavedContext';
 import { formatPrice, getProductById, type Product } from '../data/products';
-import { canOrder, cartEntry, quoteFor, storefrontProduct } from '../data/storefront';
+import { canOrder, cartEntry, quoteFor, sheetCount, storefrontProduct } from '../data/storefront';
 import './ProductDetail.css';
 
 function ProductView({ product }: { product: Product }) {
@@ -39,7 +39,6 @@ function ProductView({ product }: { product: Product }) {
                         <>
                             <div className="store-product-quantity">
                                 <div><button type="button" aria-label="Decrease quantity" disabled={quantity <= product.moq} onClick={() => setQuantity(quantity - 1)}><Minus size={17} /></button><output aria-label="Sheet quantity">{quantity}</output><button type="button" aria-label="Increase quantity" onClick={() => setQuantity(quantity + 1)}><Plus size={17} /></button></div>
-                                <span>Minimum {product.moq} sheets</span>
                             </div>
                             <div className="store-product-actions">
                                 <button type="button" className="btn btn-primary" onClick={() => { addToCart(cartEntry(product, quantity)); setAdded(true); }}><ShoppingBag size={17} /> Add to cart</button>
@@ -52,6 +51,11 @@ function ProductView({ product }: { product: Product }) {
                         <Link to={quoteFor(product)} className="editorial-link">Request a quote <ArrowRight size={18} /></Link>
                         <Link to={`/sample-order?product=${encodeURIComponent(product.id)}`} className="editorial-link">Request a sample <ArrowRight size={18} /></Link>
                     </div>
+                    <ul className="store-product-tiers" aria-label="Ways to buy">
+                        <li><strong>Retail orders</strong><span>Available from {sheetCount(product.moq)}</span></li>
+                        <li><strong>Wholesale orders</strong><Link to="/bulk-order">Special bulk pricing</Link></li>
+                        <li><strong>Contractors &amp; dealers</strong><Link to={quoteFor(product)}>Request a quotation</Link></li>
+                    </ul>
                 </div>
             </section>
             <section className="store-product-details" aria-labelledby="store-product-details-title">

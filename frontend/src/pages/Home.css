@@ -14,6 +14,7 @@
 .home-hero h1, .home-closing h2 { font-size: clamp(2.75rem, 4.3vw, 4rem); font-weight: 500; line-height: .92; letter-spacing: -.043em; }
 .home-hero h1 em, .home-closing h2 em { font-size: 1.045em; letter-spacing: -.025em; }
 .home-scene-description { font-size: clamp(.9375rem, 1.1vw, 1.0625rem); font-weight: 400; line-height: 1.55; margin-top: clamp(1rem, 1.8vw, 1.5rem); }
+.home-hero-subheading { max-width: 44ch; font-size: clamp(1rem, 1.25vw, 1.1875rem); font-weight: 500; line-height: 1.5; margin-top: clamp(1rem, 1.8vw, 1.5rem); }
 .home-actions { display: flex; align-items: center; flex-wrap: wrap; gap: clamp(.9rem, 1.6vw, 1.5rem); margin-top: clamp(1.25rem, 2vw, 1.75rem); }
 .home-primary { background: var(--store-paper); color: var(--store-ink); min-height: 44px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: .55rem; padding: .55rem clamp(.9rem, 1.35vw, 1.3rem); transition: background 200ms ease; }
 .home-primary:hover { background: #eddbbb; }
