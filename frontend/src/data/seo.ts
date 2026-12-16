@@ -16,7 +16,10 @@ export const BUSINESS = {
     region: 'Bihar',
     postalCode: '801503',
     country: 'IN',
-    mapUrl: 'https://maps.google.com/?q=RPS+More+Patna+Bihar+801503',
+    /** Homelia's Google Business Profile, so directions open the listing and its reviews */
+    mapUrl: 'https://maps.app.goo.gl/4cpma6sbt2fWT4HfA',
+    /** Opens the "write a review" box on the Google Business Profile */
+    reviewUrl: 'https://g.page/r/CeV3dMqPqYzfEBM/review',
 } as const;
 
 export interface PageMeta {
@@ -54,6 +57,7 @@ export const businessJsonLd = (): Record<string, unknown> => ({
         addressCountry: BUSINESS.country,
     },
     hasMap: BUSINESS.mapUrl,
+    sameAs: [BUSINESS.mapUrl],
     areaServed: [{ '@type': 'City', name: 'Patna' }, { '@type': 'State', name: 'Bihar' }, { '@type': 'Country', name: 'India' }],
     openingHoursSpecification: [{
         '@type': 'OpeningHoursSpecification',
