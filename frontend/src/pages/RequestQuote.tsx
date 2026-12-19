@@ -27,7 +27,7 @@ function getProductSummary(products: string) {
 function QuoteFlow({ initialBrand, product }: { initialBrand: string; product: string }) {
     const [details, setDetails] = useState(() => ({
         ...contactFields,
-        brands: brandOptions.map(brand => brand.id).filter(id => initialBrand === 'both' || initialBrand === id),
+        brands: brandOptions.map(brand => brand.id).filter(id => initialBrand === id),
         products: product, quantity: '', timeline: '', message: '',
     }));
     const [step, setStep] = useState<Step>('project');
@@ -79,7 +79,7 @@ function QuoteFlow({ initialBrand, product }: { initialBrand: string; product: s
                 company_name: details.companyName.trim(), contact_person: details.contactPerson.trim(),
                 email: details.email.trim(), replyto: details.email.trim(), phone: details.phone.trim(),
                 gstin: details.gstin.trim().toUpperCase() || 'Not provided', city: details.city.trim(),
-                preferred_brand: details.brands.length === 2 ? 'both' : details.brands[0] || 'No preference',
+                preferred_brand: details.brands[0] || 'No preference',
                 products_of_interest: details.products.trim() || 'Not specified', estimated_quantity: details.quantity || 'To be discussed',
                 timeline: details.timeline || 'Not specified', additional_notes: details.message.trim() || 'None',
             });
@@ -159,8 +159,8 @@ function QuoteFlow({ initialBrand, product }: { initialBrand: string; product: s
                             {step === 'project' ? (
                                 <div className="rq-fields" key="project">
                                     <fieldset className="rq-brands" aria-describedby="rq-brand-help">
-                                        <legend>Preferred brands</legend>
-                                        <p id="rq-brand-help" className="rq-help">Select either or both</p>
+                                        <legend>Preferred brand</legend>
+                                        <p id="rq-brand-help" className="rq-help">Select Gattani or leave blank if you’d like advice.</p>
                                         <div className="rq-choices">
                                             {brandOptions.map(brand => (
                                                 <label key={brand.id} className="rq-choice"><input type="checkbox" name="brand" value={brand.id} checked={details.brands.includes(brand.id)} onChange={event => toggleBrand(brand.id, event.target.checked)} />{brand.label}</label>
@@ -173,7 +173,7 @@ function QuoteFlow({ initialBrand, product }: { initialBrand: string; product: s
                                     </div>
                                     <div className="rq-field">
                                         <label htmlFor="rq-products">Products or finishes</label>
-                                        <textarea id="rq-products" name="products" rows={3} maxLength={2000} placeholder="e.g., American Walnut Classic · DUR-WG-001" value={details.products} onChange={event => update('products', event.target.value)} aria-describedby="rq-products-help" />
+                                        <textarea id="rq-products" name="products" rows={3} maxLength={2000} placeholder="e.g., walnut woodgrain for kitchen cabinets" value={details.products} onChange={event => update('products', event.target.value)} aria-describedby="rq-products-help" />
                                         <p className="rq-help" id="rq-products-help">A product code or a description is enough.</p>
                                     </div>
                                     <details className="rq-notes" open={notesOpen} onToggle={event => setNotesOpen(event.currentTarget.open)}>

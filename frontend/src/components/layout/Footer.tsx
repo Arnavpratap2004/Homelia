@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, matchPath, useLocation } from 'react-router-dom';
 import { ArrowRight, CreditCard, FileText, Mail, MapPin, Phone, Shield, Truck } from 'lucide-react';
 import { sendInquiry } from '../../api/inquiries';
-import { categories } from '../../data/products';
+import { gattani, gattaniApplications } from '../../data/gattani';
 import { catalogueRequestPath, editorialImage } from '../../data/storefront';
 import './Footer.css';
 
 const trust = [[Shield, 'Genuine products'], [Truck, 'Pan-India delivery'], [CreditCard, 'Pay after ordering'], [FileText, 'GST invoicing']] as const;
-const explore = [['All laminates', '/catalog'], ['Durian', '/brands/durian'], ['Rockstar', '/brands/rockstar'], ['Order samples', '/sample-order'], ['Bulk orders', '/bulk-order']];
+const explore = [['All laminates', '/catalog'], [gattani.name, gattani.path], ['Order samples', '/sample-order'], ['Bulk orders', '/bulk-order']];
 const support = [['Buying guide', '/faq?category=products'], ['FAQs', '/faq'], ['Track order', '/dashboard'], ['Shipping', '/faq?category=orders'], ['Request a catalogue', catalogueRequestPath], ['Contact us', '/contact']];
 
 function Footer() {
+    const { pathname } = useLocation();
     const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
     const subscribe = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -27,6 +28,20 @@ function Footer() {
             setStatus('error');
         }
     };
+
+    if (matchPath(gattani.path, pathname)) {
+        return (
+            <footer className="store-footer-gattani">
+                <Link to="/" className="store-gattani-wordmark">Homelia</Link>
+                <nav aria-label="Footer navigation">
+                    <Link to="/catalog">Laminates</Link>
+                    <Link to="/#featured-brand">Brands</Link>
+                    <Link to="/bulk-order">Bulk Orders</Link>
+                    <Link to="/contact">Contact</Link>
+                </nav>
+            </footer>
+        );
+    }
 
     return (
         <footer className="store-footer">
@@ -47,7 +62,7 @@ function Footer() {
                         </address>
                     </div>
                     <nav aria-labelledby="footer-explore"><h2 id="footer-explore">Explore</h2><ul>{explore.map(([label, to]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul></nav>
-                    <nav aria-labelledby="footer-applications"><h2 id="footer-applications">Applications</h2><ul>{categories.map(category => <li key={category.id}><Link to={`/catalog?category=${category.id}`}>{category.name.replace(' Laminates', '').replace('Retardant', 'retardant').replace('Bacterial', 'bacterial')}</Link></li>)}</ul></nav>
+                    <nav aria-labelledby="footer-applications"><h2 id="footer-applications">Applications</h2><ul>{gattaniApplications.map(application => <li key={application.id}><Link to={`${gattani.path}#gattani-${application.id}`}>{application.name}</Link></li>)}</ul></nav>
                     <nav aria-labelledby="footer-support"><h2 id="footer-support">Support</h2><ul>{support.map(([label, to]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul></nav>
                     <div className="store-newsletter">
                         <h2>Stay updated</h2>

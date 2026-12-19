@@ -2,17 +2,16 @@ import { expect, test } from '@playwright/test';
 
 const walnutId = '11111111-1111-4111-8111-111111111111';
 const walnut = {
-    id: walnutId, name: 'American Walnut Classic', productCode: 'DUR-WG-001', brand: 'DURIAN',
+    id: walnutId, name: 'American Walnut Classic', productCode: 'GAT-WG-001', brand: 'GATTANI',
     category: 'DECORATIVE', finish: 'MATTE', price: '2450', texture: 'Woodgrain', moq: 10, stockQuantity: 50,
     isFeatured: true, isBestseller: true,
 };
 const oak = {
-    ...walnut, id: '11111111-1111-4111-8111-111111111112', name: 'Nordic Oak Natural', productCode: 'DUR-WG-002',
+    ...walnut, id: '11111111-1111-4111-8111-111111111112', name: 'Nordic Oak Natural', productCode: 'GAT-WG-002', emotionTags: ['Minimalist'],
     price: '2680', finish: 'SUEDE', isBestseller: false,
 };
 
 test.beforeEach(async ({ page }) => {
-    await page.route('**/api/products/featured', route => route.abort());
     await page.route('**/api/products?*', route => {
         const secondPage = new URL(route.request().url()).searchParams.get('page') === '2';
         return route.fulfill({ json: { success: true, data: secondPage ? [oak] : [walnut], pagination: { hasNext: !secondPage } } });
@@ -70,7 +69,7 @@ test('mobile navigation and catalogue inquiry destination', async ({ page }) => 
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await page.getByRole('button', { name: 'Open menu' }).click();
     const menu = page.getByRole('dialog', { name: 'Explore Homelia' });
-    await expect(menu.getByRole('link', { name: 'Durian Laminates' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Gattani Laminates' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(menu).not.toBeVisible();
     await page.locator('.home-hero').getByRole('link', { name: 'Request catalogue' }).click();

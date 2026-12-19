@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { productsApi } from '../api';
 import { sendInquiry } from '../api/inquiries';
 import { ProductImage } from '../components/ProductCard';
-import { storefrontProduct } from '../data/storefront';
+import { gattani } from '../data/gattani';
+import { sampleRequestPath, storefrontProduct, storefrontProducts } from '../data/storefront';
 import {
     Package,
     ChevronRight,
@@ -13,7 +14,7 @@ import {
     CheckCircle2,
     Truck
 } from 'lucide-react';
-import { products, getProductById, type Product } from '../data/products';
+import type { Product } from '../data/products';
 import './SampleOrder.css';
 
 interface SampleItem {
@@ -21,22 +22,31 @@ interface SampleItem {
     quantity: number;
 }
 
-const SampleOrder = () => {
-    const [params] = useSearchParams();
-    const requestedId = params.get('product') || '';
-    const [requestedProduct, setRequestedProduct] = useState<Product | undefined>(() => getProductById(requestedId));
-    const [selectedSamples, setSelectedSamples] = useState<SampleItem[]>(() => getProductById(requestedId) ? [{ productId: requestedId, quantity: 1 }] : []);
+const SampleOrder = ({ requestedId }: { requestedId: string }) => {
+    const [listedProducts, setListedProducts] = useState<Product[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [requestedProduct, setRequestedProduct] = useState<Product>();
+    const [selectedSamples, setSelectedSamples] = useState<SampleItem[]>([]);
     const [submitted, setSubmitted] = useState(false);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState('');
     const maxSamplesPerProduct = 2;
     const maxTotalSamples = 10;
     const sampleProducts = requestedProduct
-        ? [requestedProduct, ...products.filter(product => product.id !== requestedProduct.id).slice(0, 7)]
-        : products.slice(0, 8);
+        ? [requestedProduct, ...listedProducts.filter(product => product.id !== requestedProduct.id).slice(0, 7)]
+        : listedProducts;
 
     useEffect(() => {
-        if (!requestedId || getProductById(requestedId)) return;
+        let cancelled = false;
+        productsApi.list({ brand: gattani.apiBrand, limit: 8 })
+            .then(response => { if (!cancelled && response.success) setListedProducts(storefrontProducts(response.data)); })
+            .catch(() => { /* Offer a sample enquiry when the inventory cannot be loaded. */ })
+            .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+    }, []);
+
+    useEffect(() => {
+        if (!requestedId) return;
         let cancelled = false;
         productsApi.getById(requestedId).then(response => {
             const product = storefrontProduct(response.data);
@@ -46,7 +56,7 @@ const SampleOrder = () => {
                     && items.reduce((total, item) => total + item.quantity, 0) < maxTotalSamples
                     ? [{ productId: product.id, quantity: 1 }, ...items] : items);
             }
-        }).catch(() => { if (!cancelled) setError('Could not load the requested finish. Choose a sample below or contact us.'); });
+        }).catch(() => { /* The sample enquiry is still available. */ });
         return () => { cancelled = true; };
     }, [requestedId]);
 
@@ -170,6 +180,10 @@ const SampleOrder = () => {
                                 {getTotalSamples()} / {maxTotalSamples} samples selected
                             </span>
                         </div>
+                        {!sampleProducts.length && (loading ? <p role="status">Loading Gattani samples…</p> : <div>
+                            <p>Ask us which Gattani laminate samples are available for your project.</p>
+                            <Link to={sampleRequestPath} className="btn btn-primary">Request Gattani samples</Link>
+                        </div>)}
                         <div className="sample-grid">
                             {sampleProducts.map(product => {
                                 const count = getSampleCount(product.id);
@@ -181,7 +195,7 @@ const SampleOrder = () => {
                                         >
                                             <ProductImage product={product} className="sample-finish-photo" />
                                             <div className="brand-tag">
-                                                {product.brand === 'durian' ? 'Durian' : 'Rockstar'}
+                                                {gattani.name}
                                             </div>
                                         </div>
                                         <div className="sample-info">
@@ -327,4 +341,8 @@ const SampleOrder = () => {
     );
 };
 
-export default SampleOrder;
+export default function SampleOrderPage() {
+    const [params] = useSearchParams();
+    const requestedId = params.get('product') || '';
+    return <SampleOrder key={requestedId} requestedId={requestedId} />;
+}

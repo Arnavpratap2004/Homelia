@@ -1,16 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockGattaniInventory } from '../fixtures/gattani-products';
 
-test.beforeEach(async ({ page }) => {
-    // Use the bundled catalogue so results are predictable
-    await page.route(url => url.pathname.startsWith('/api/'), route => route.abort());
-});
+test.beforeEach(async ({ page }) => mockGattaniInventory(page));
 
 const count = (page: Page) => page.locator('.catalog-count');
 const results = (page: Page) => page.getByRole('region', { name: 'Laminate results' }).getByRole('article');
 
 test('local words like mica and sunmica show every laminate with an explanation', async ({ page }) => {
     await page.goto('/catalog?q=sunmica%20in%20patna');
-    await expect(count(page)).toHaveText('12 laminates');
+    await expect(count(page)).toHaveText('8 laminates');
     await expect(page.getByText(/Mica and sunmica are other names for laminates/)).toBeVisible();
 });
 
@@ -28,7 +26,7 @@ test('everyday words, plurals and small typos still find the right finishes', as
 
 test('a search with no matches offers popular searches', async ({ page }) => {
     await page.goto('/catalog?q=zebrawood');
-    await expect(page.getByRole('heading', { name: 'No matching laminates' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No matching laminates listed' })).toBeVisible();
     await page.getByRole('list', { name: 'Popular searches' }).getByRole('button', { name: 'Woodgrain' }).click();
     await expect(page).toHaveURL(/q=woodgrain/);
     await expect(results(page).first()).toBeVisible();

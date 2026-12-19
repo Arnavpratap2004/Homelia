@@ -1,10 +1,13 @@
-// Product Data Models and Mock Data for Homelia
+// Product models and archived seed data for Homelia
+import { gattani } from './gattani';
+
+export const brands = [gattani] as const;
 
 export interface Product {
     id: string;
     name: string;
     sku: string;
-    brand: 'durian' | 'rockstar';
+    brand: Brand['id'] | typeof gattani.id;
     category: 'decorative' | 'compact' | 'exterior' | 'fire-retardant' | 'anti-bacterial';
     finish: 'matte' | 'glossy' | 'suede' | 'textured' | 'high-gloss' | 'silk' | 'metallic';
     texture: string;
@@ -44,8 +47,8 @@ export interface Brand {
     color: string;
 }
 
-// Brands Data
-export const brands: Brand[] = [
+// Archived brand data, used only by the retired page components.
+export const retiredBrands: Brand[] = [
     {
         id: 'durian',
         name: 'Durian Laminates',
@@ -112,8 +115,8 @@ export const applicationOptions = [
     { value: 'exterior', label: 'Exterior' }
 ];
 
-// Mock Products Data
-export const products: Product[] = [
+// Archived seed products. Keep their original manufacturer and SKU.
+const retiredProducts: Product[] = [
     // Durian Products
     {
         id: '11111111-1111-4111-8111-111111111111',
@@ -490,13 +493,16 @@ export const products: Product[] = [
     }
 ];
 
+// Gattani inventory comes from the API; never use retired sheets as storefront fallbacks.
+export const products: Product[] = [];
+
 // Helper functions
 export const getProductById = (id: string): Product | undefined => {
     return products.find(p => p.id === id);
 };
 
-export const getProductsByBrand = (brand: 'durian' | 'rockstar'): Product[] => {
-    return products.filter(p => p.brand === brand);
+export const getProductsByBrand = (brand: Brand['id']): Product[] => {
+    return retiredProducts.filter(p => p.brand === brand);
 };
 
 export const getProductsByCategory = (category: string): Product[] => {
@@ -512,8 +518,10 @@ export const getBestsellerProducts = (): Product[] => {
 };
 
 export const getBrandById = (id: 'durian' | 'rockstar'): Brand | undefined => {
-    return brands.find(b => b.id === id);
+    return retiredBrands.find(b => b.id === id);
 };
+
+export const productBrandName = (id: Product['brand']) => id === gattani.id ? gattani.name : `${id[0].toUpperCase()}${id.slice(1)} Laminates`;
 
 export const formatPrice = (price: number | null | undefined): string => {
     if (price === null || price === undefined) return 'Price on Request';

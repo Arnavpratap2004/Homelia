@@ -1,0 +1,71 @@
+.gattani-page {
+    --ga-ink: #0e1820;
+    --ga-paper: #f3ebe4;
+    --ga-brass: #92713b;
+    --ga-gutter: clamp(1.15rem, 2.3vw, 3rem);
+    color: var(--ga-ink);
+    background: radial-gradient(ellipse at 0 12%, #f8f1e9, transparent 65%), var(--ga-paper);
+    padding-bottom: clamp(1.5rem, 2.7vw, 3rem);
+}
+.gattani-page :is(h1,h2,h3) { color: inherit; font-weight: 600; letter-spacing: -.045em; }
+.gattani-page [id] { scroll-margin-top: calc(var(--store-header-height) + 1rem); }
+.gattani-hero { display: grid; grid-template-columns: minmax(23rem, 29.3%) minmax(0, 1fr); align-items: stretch; }
+.gattani-hero-copy { align-self: center; padding: clamp(1.65rem, 2.8vw, 3.5rem) clamp(1rem, 2vw, 2rem) clamp(2.3rem, 5.25vw, 5.25rem) max(var(--ga-gutter), 3.1vw); }
+.gattani-breadcrumb { display: flex; gap: .55rem; font-size: clamp(.85rem, 1.08vw, 1.04rem); }
+.gattani-breadcrumb a:hover { text-decoration: underline; text-underline-offset: .22em; }
+.gattani-rule { width: 2.5rem; height: 2px; background: var(--ga-brass); }
+.gattani-hero-copy .gattani-rule { margin-block: clamp(1rem, 1.65vw, 1.7rem); }
+.gattani-hero h1 { font-size: clamp(4.2rem, 6.25vw, 7.5rem); line-height: .82; }
+.gattani-hero-copy > p { font-size: clamp(1rem, 1.52vw, 1.6rem); margin-top: clamp(1rem, 1.8vw, 1.7rem); line-height: 1.4; }
+.gattani-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem clamp(1.05rem, 1.85vw, 2rem); margin-top: clamp(1.35rem, 2.7vw, 2.7rem); }
+.gattani-button, .gattani-text-link { display: inline-flex; align-items: center; justify-content: center; gap: .25em; min-height: 44px; font-size: clamp(.9rem, 1.08vw, 1.1rem); line-height: 1.35; }
+.gattani-button { background: var(--ga-ink); color: var(--ga-paper); padding: .7em 1.35em; }
+.gattani-button:hover { background: #363e30; }
+.gattani-text-link { position: relative; padding-block: .38em; }
+.gattani-text-link::after { content: ''; position: absolute; inset: auto 0 .25em; border-bottom: 1px solid var(--ga-brass); }
+.gattani-text-link:hover, .gattani-catalogue-browse:hover { color: #755624; }
+.gattani-text-link svg, .gattani-catalogue-browse svg { flex: none; }
+.gattani-hero-photo, .gattani-hero-photo img { display: block; width: 100%; height: 100%; }
+.gattani-hero-photo { min-height: clamp(25rem, 32.15vw, 44rem); background: #57452f; }
+.gattani-hero-photo img { object-fit: cover; }
+.gattani-section { margin-inline: auto; width: min(100% - var(--ga-gutter) * 2, 106rem); }
+.gattani-section-head { display: flex; align-items: start; justify-content: space-between; gap: .4rem 1rem; margin-bottom: clamp(1.1rem, 1.7vw, 1.7rem); }
+.gattani-section-head .gattani-rule { margin-top: clamp(.6rem, 1.25vw, 1.4rem); }
+.gattani-kicker { font-size: clamp(.72rem, 1vw, .93rem); letter-spacing: .16em; text-transform: uppercase; margin-bottom: .55rem; }
+.gattani-section h2, .gattani-project h2 { font-size: clamp(2.8rem, 4.6vw, 5.5rem); line-height: .98; }
+.gattani-library { padding-top: clamp(1.1rem, 1.25vw, 1.4rem); }
+.gattani-library .gattani-section-head { margin-bottom: clamp(1rem, 1.25vw, 1.35rem); }
+.gattani-note { font-size: clamp(.74rem, .96vw, .9rem); }
+.gattani-applications, .gattani-catalogue { margin-top: clamp(2rem, 3.2vw, 3.3rem); padding-top: clamp(1.3rem, 2.7vw, 2.8rem); border-top: 1px solid var(--ga-brass); }
+.gattani-application-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.55rem, 1vw, .95rem); }
+.gattani-application-grid figure { margin: 0; background: #fbf6f0a6; }
+.gattani-application-grid img { width: 100%; height: auto; aspect-ratio: 315 / 348; object-fit: cover; }
+.gattani-application-grid figcaption { padding: .38em .55em .48em; font: 600 clamp(1.4rem, 2.65vw, 2.6rem)/1.08 var(--font-heading); }
+.gattani-applications > .gattani-note { margin-top: .75rem; text-align: right; }
+.gattani-catalogue-card { display: grid; grid-template-columns: 1.45fr 1fr; align-items: center; gap: clamp(.85rem, 2.15vw, 2rem); padding: clamp(.65rem, 1.2vw, 1.2rem); background: #ebe0d5; }
+.gattani-catalogue-card img { width: 100%; height: auto; }
+.gattani-catalogue-copy { display: grid; justify-items: start; padding: clamp(.6rem, 1.7vw, 1.6rem) clamp(.5rem, 1.9vw, 1.7rem); border-left: 1px solid #c6b6a3; }
+.gattani-catalogue-copy h3 { font-size: clamp(2rem, 3.5vw, 3.9rem); line-height: 1; }
+.gattani-catalogue-copy p { margin-top: .45rem; font-size: clamp(.9rem, 1.2vw, 1.1rem); }
+.gattani-catalogue-copy .gattani-text-link { margin-top: clamp(.65rem, 1.75vw, 1.7rem); }
+.gattani-catalogue-browse { display: inline-flex; align-items: center; gap: .35em; margin-top: .3rem; min-height: 44px; font-size: .9rem; }
+.gattani-project { width: min(100% - var(--ga-gutter) * 1.4, 107rem); margin: clamp(1.55rem, 2.7vw, 2.8rem) auto 0; padding: clamp(.55rem, .9vw, .9rem); background: linear-gradient(120deg, #393d25, #101e21); color: var(--ga-paper); }
+.gattani-project-inner { position: relative; isolation: isolate; overflow: hidden; border: 1px solid #d1b786; padding: clamp(1.65rem, 4vw, 4rem); }
+.gattani-project-inner::before { content: ''; position: absolute; z-index: -1; inset: 0 0 0 36%; background: right center / cover no-repeat url('/editorial/gattani/grain.webp'); mask-image: linear-gradient(90deg, transparent, black 45%); }
+.gattani-project .gattani-button { margin-top: clamp(1rem, 2vw, 1.8rem); background: var(--ga-paper); color: var(--ga-ink); }
+.gattani-project .gattani-button:hover { background: #ead5b4; }
+.gattani-project :focus-visible { outline-color: #e2c99f; }
+
+@media (max-width: 720px) {
+    .gattani-hero { grid-template-columns: 1fr; }
+    .gattani-hero-copy { padding: 1.4rem var(--ga-gutter) 1.7rem; }
+    .gattani-hero h1 { font-size: clamp(3.7rem, 12vw, 5.75rem); }
+    .gattani-hero-photo { min-height: unset; height: auto; aspect-ratio: 790 / 492; }
+    .gattani-section-head { flex-wrap: wrap; }
+    .gattani-section h2, .gattani-project h2 { font-size: clamp(2.7rem, 8vw, 3.6rem); }
+    .gattani-application-grid { grid-template-columns: 1fr; gap: .9rem; }
+    .gattani-application-grid img { aspect-ratio: 1.18; }
+    .gattani-catalogue-card { grid-template-columns: 1fr; }
+    .gattani-catalogue-copy { border-left: 0; }
+    .gattani-project-inner::before { inset-inline-start: 18%; opacity: .65; }
+}

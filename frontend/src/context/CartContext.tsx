@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { SIGNED_OUT_EVENT } from '../api';
+import { gattani } from '../data/gattani';
 
 // Types
 export interface CartItem {
@@ -27,7 +28,8 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-const CART_STORAGE_KEY = 'homeliaCart';
+// Do not carry previously stocked brands into the new storefront cart.
+const CART_STORAGE_KEY = `homeliaCart:${gattani.id}`;
 
 export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     // Initialize from localStorage

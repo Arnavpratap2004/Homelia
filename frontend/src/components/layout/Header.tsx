@@ -1,31 +1,36 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, matchPath, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, ChevronDown, Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown, Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useSaved } from '../../context/SavedContext';
 import { useAuth } from '../../context/AuthContext';
-import { brands, products } from '../../data/products';
+import { productsApi } from '../../api';
+import { gattani, gattaniQuotePath } from '../../data/gattani';
+import { brands, productBrandName, type Product } from '../../data/products';
 import { isNarrowingQuery, popularSearches, searchProducts } from '../../data/search';
-import { editorialImage, wishlistPath } from '../../data/storefront';
+import { editorialImage, storefrontProducts, wishlistPath } from '../../data/storefront';
 import './Header.css';
 
 function Header() {
     const location = useLocation();
     const navigate = useNavigate();
     const isCatalog = Boolean(matchPath('/catalog', location.pathname));
+    const isGattaniPage = Boolean(matchPath(gattani.path, location.pathname));
+    const quotePath = isGattaniPage ? gattaniQuotePath : '/request-quote';
     const isWishlist = isCatalog && new URLSearchParams(location.search).get('saved') === '1';
     const { itemCount } = useCart();
     const { saved } = useSaved();
     const { isAuthenticated, user } = useAuth();
     const [brandsOpen, setBrandsOpen] = useState(false);
     const [query, setQuery] = useState('');
+    const [searchable, setSearchable] = useState<Product[]>([]);
+    const [searchLoading, setSearchLoading] = useState(false);
     const brandMenu = useRef<HTMLLIElement>(null);
     const brandButton = useRef<HTMLButtonElement>(null);
     const searchDialog = useRef<HTMLDialogElement>(null);
     const searchInput = useRef<HTMLInputElement>(null);
     const navDialog = useRef<HTMLDialogElement>(null);
-    const matches = useMemo(() => (isNarrowingQuery(query) ? searchProducts(products, query) : []), [query]);
-    const brandLabel = (id: string) => brands.find(brand => brand.id === id)?.name.replace(' Laminates', '') ?? id;
+    const matches = useMemo(() => (isNarrowingQuery(query) ? searchProducts(searchable, query) : []), [query, searchable]);
     const profile = !isAuthenticated ? '/login' : user?.role === 'ADMIN' ? '/admin' : user?.role === 'DEALER' ? '/dealer' : '/dashboard';
 
     useEffect(() => {
@@ -48,6 +53,13 @@ function Header() {
         setQuery(location.pathname === '/catalog' ? new URLSearchParams(location.search).get('q') || '' : '');
         searchDialog.current?.showModal();
         searchInput.current?.focus();
+        if (!searchable.length && !searchLoading) {
+            setSearchLoading(true);
+            productsApi.list({ brand: gattani.apiBrand, limit: 100 })
+                .then(response => { if (response.success) setSearchable(storefrontProducts(response.data)); })
+                .catch(() => { /* Shoppers can still submit a catalogue search. */ })
+                .finally(() => setSearchLoading(false));
+        }
     };
     const submitSearch = (event: FormEvent) => {
         event.preventDefault();
@@ -57,15 +69,15 @@ function Header() {
     };
 
     return (
-        <header className="store-header">
+        <header className={`store-header${isGattaniPage ? ' store-header--gattani' : ''}`}>
             <a className="store-skip" href="#main-content">Skip to content</a>
             <div className="store-header-row store-wrap">
                 <Link to="/" className="store-logo" aria-label="Homelia home">
-                    <img src={editorialImage('homelia-wordmark')} alt="Homelia" width="160" height="70" />
+                    {isGattaniPage ? <span className="store-gattani-wordmark">Homelia</span> : <img src={editorialImage('homelia-wordmark')} alt="Homelia" width="160" height="70" />}
                 </Link>
                 <nav className="store-nav" aria-label="Main navigation">
                     <ul>
-                        <li><Link to="/catalog" aria-current={isCatalog && !isWishlist ? 'page' : undefined}>Laminates</Link></li>
+                        <li><Link to="/catalog" aria-current={isCatalog && !isWishlist ? 'page' : undefined}>{isGattaniPage ? 'Collections' : 'Laminates'}</Link></li>
                         <li ref={brandMenu} onBlur={event => {
                             if (!event.currentTarget.contains(event.relatedTarget)) setBrandsOpen(false);
                         }} onKeyDown={event => {
@@ -94,7 +106,7 @@ function Header() {
                         <ShoppingBag />{itemCount > 0 && <span className="store-count" aria-hidden="true">{itemCount > 99 ? '99+' : itemCount}</span>}
                     </NavLink>
                     <Link to={profile} className="store-icon store-account" aria-label="Account"><User /></Link>
-                    <div className="store-quote-wrap"><Link to="/request-quote" className="store-quote">Request a quote</Link></div>
+                    <div className="store-quote-wrap"><Link to={quotePath} className="store-quote">{isGattaniPage ? <>Get a Quote <ArrowUpRight size={17} aria-hidden="true" /></> : 'Request a quote'}</Link></div>
                     <button type="button" className="store-icon store-mobile-toggle" aria-label="Open menu" aria-haspopup="dialog" onClick={() => navDialog.current?.showModal()}><Menu /></button>
                 </div>
             </div>
@@ -117,13 +129,13 @@ function Header() {
                                 {matches.slice(0, 5).map(product => (
                                     <li key={product.id}><Link to={`/product/${product.id}`}>
                                         <span className="store-search-swatch" style={{ background: product.colors[0] }} aria-hidden="true" />
-                                        <span><strong>{product.name}</strong><small>{brandLabel(product.brand)} · {product.texture}</small></span>
+                                        <span><strong>{product.name}</strong><small>{productBrandName(product.brand)} · {product.texture}</small></span>
                                     </Link></li>
                                 ))}
                             </ul>
                             <Link to={`/catalog?${new URLSearchParams({ q: query.trim() })}`} className="store-search-all">See all {matches.length} {matches.length === 1 ? 'result' : 'results'} <ArrowRight size={16} aria-hidden="true" /></Link>
                         </>
-                    ) : (
+                    ) : searchLoading && isNarrowingQuery(query) ? <p role="status">Looking for Gattani finishes…</p> : (
                         <p>{isNarrowingQuery(query) ? <>No laminate matches “{query.trim()}”. Try </> : 'Popular: '}
                             {popularSearches.slice(0, 4).map((term, index) => <span key={term}>{index > 0 && ', '}<Link to={`/catalog?q=${encodeURIComponent(term.toLowerCase())}`}>{term.toLowerCase()}</Link></span>)}.
                         </p>
@@ -146,7 +158,7 @@ function Header() {
                         <Link to={profile}>Account</Link>
                         <Link to="/contact">Contact</Link>
                     </nav>
-                    <Link to="/request-quote" className="store-quote">Request a quote <ArrowRight size={17} /></Link>
+                    <Link to={quotePath} className="store-quote">Request a quote <ArrowRight size={17} /></Link>
                 </div>
             </dialog>
         </header>

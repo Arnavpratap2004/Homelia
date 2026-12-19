@@ -2,13 +2,14 @@
 // build time (vite.config.ts writes one HTML file per page plus sitemap.xml), so keep this file
 // free of browser-only code and of imports other than plain data modules.
 import { brands, categories, products, type Product } from './products';
+import { gattani, gattaniImage } from './gattani';
 
 export const SITE_URL = 'https://www.homelia.studio';
 
 /** Name, address and phone exactly as shown in the footer and on the contact page */
 export const BUSINESS = {
     name: 'Homelia',
-    description: 'Authorized Durian and Rockstar laminate distributor in Patna, supplying decorative laminates, sunmica and compact laminates for home interiors, kitchens, wardrobes and offices.',
+    description: 'Homelia offers Gattani Laminates in Patna for kitchens, wardrobes, furniture and wall panels.',
     phone: '+91-98352-68202',
     email: 'prabhatkumarbxr@gmail.com',
     streetAddress: 'Near RPS More',
@@ -91,20 +92,17 @@ function productJsonLd(product: Product, path: string): Record<string, unknown> 
 
 const PAGES: Record<string, Omit<PageMeta, 'path'>> = {
     '/': {
-        title: 'Laminates & Sunmica in Patna | Durian & Rockstar Dealer – Homelia',
-        description: 'Homelia is an authorized Durian and Rockstar laminate dealer in Patna. Visit our showroom near RPS More for sunmica, woodgrain, marble and gloss laminates for home interiors.',
+        title: 'Laminates & Sunmica in Patna | Gattani Laminates – Homelia',
+        description: 'Explore Gattani Laminates at Homelia in Patna. Visit our showroom near RPS More for woodgrain, matte and gloss finishes, samples, and project quotes.',
     },
     '/catalog': {
-        title: 'Buy Laminate Sheets in Patna | Woodgrain, Marble & Gloss – Homelia',
-        description: 'Browse decorative, compact, exterior and fire-retardant laminates (sunmica) from Durian and Rockstar. Prices per sheet, samples, and delivery across Patna and Bihar.',
+        title: 'Laminate Sheets in Patna | Woodgrain, Matte & Gloss – Homelia',
+        description: 'Browse Gattani laminate finishes at Homelia. Ask our Patna team about available designs, samples, and pricing per sheet.',
     },
-    '/brands/durian': {
-        title: 'Durian Laminates Dealer in Patna | Homelia',
-        description: 'See Durian laminate collections in Patna: woodgrains, solids, high gloss, exterior and compact sheets. Authorized distributor with showroom near RPS More.',
-    },
-    '/brands/rockstar': {
-        title: 'Rockstar Laminates Dealer in Patna | Homelia',
-        description: 'Explore Rockstar laminates in Patna: concrete, metallic, fabric and teak finishes for modern home interiors. Authorized distributor with dealer pricing.',
+    [gattani.path]: {
+        title: 'Gattani Laminates in Patna | Homelia',
+        description: 'Explore Gattani woodgrain, matte and gloss finishes for kitchens, wardrobes, wall panels and furniture. Request the latest catalogue or a project quote.',
+        image: gattaniImage('kitchen-hero'),
     },
     '/contact': {
         title: 'Laminate Showroom near RPS More, Patna | Contact Homelia',
@@ -112,19 +110,19 @@ const PAGES: Record<string, Omit<PageMeta, 'path'>> = {
     },
     '/faq': {
         title: 'Laminate & Sunmica Questions Answered | Homelia Patna',
-        description: 'Answers on laminate sizes, finishes, MOQ, GST invoices, samples and delivery in Patna and across India from Homelia, an authorized Durian and Rockstar distributor.',
+        description: 'Answers on laminate sizes, finishes, MOQ, GST invoices, samples and delivery in Patna and across India from Homelia.',
     },
     '/bulk-order': {
         title: 'Bulk Laminate Orders for Contractors & Designers | Homelia Patna',
-        description: 'Volume pricing on Durian and Rockstar laminates for builders, interior designers and furniture makers in Patna and Bihar. Share your project for a bulk quote.',
+        description: 'Volume pricing on Gattani laminates for builders, interior designers and furniture makers in Patna and Bihar. Share your project for a bulk quote.',
     },
     '/request-quote': {
         title: 'Request a Laminate Price Quote | Homelia Patna',
-        description: 'Tell us the laminates and quantities you need and get a project price from Homelia, Patna’s authorized Durian and Rockstar distributor.',
+        description: 'Tell us the laminates and quantities you need and get a Gattani project quote from Homelia in Patna.',
     },
     '/sample-order': {
         title: 'Order Laminate Samples | Homelia',
-        description: 'Order laminate samples to see the colour, grain and texture before you buy. Durian and Rockstar finishes from Homelia, Patna.',
+        description: 'Order laminate samples to see the colour, grain and texture before you buy. Ask about Gattani finishes from Homelia in Patna.',
     },
 };
 
@@ -153,7 +151,7 @@ export function pageMeta(pathname: string, search = ''): PageMeta {
         if (category) {
             return {
                 title: `${category.name} in Patna | Homelia`,
-                description: `${category.description}. Buy ${category.name.toLowerCase()} from Durian and Rockstar at Homelia, Patna.`,
+                description: `${category.description}. Ask Homelia in Patna about availability.`,
                 path: `/catalog?category=${category.id}`,
             };
         }

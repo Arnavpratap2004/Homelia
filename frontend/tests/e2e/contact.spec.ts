@@ -35,13 +35,13 @@ test('contact form keeps the prefilled topic and preserves the message when a su
     await form.getByLabel('Full name').fill('Sample Buyer');
     await form.getByLabel('Phone').fill('9876543210');
     await form.getByLabel('Email address').fill('buyer@example.com');
-    await form.getByLabel('Message *', { exact: true }).fill('Could you send the Durian Export catalogue?');
+    await form.getByLabel('Message *', { exact: true }).fill('Could you send the Gattani catalogue?');
     await form.getByRole('button', { name: 'Send message' }).click();
     await expect(form.getByRole('alert')).toContainText('We couldn’t send your message');
-    await expect(form.getByLabel('Message *', { exact: true })).toHaveValue('Could you send the Durian Export catalogue?');
+    await expect(form.getByLabel('Message *', { exact: true })).toHaveValue('Could you send the Gattani catalogue?');
     await form.getByRole('button', { name: 'Send message' }).click();
     await expect(form.getByRole('heading', { name: 'Message sent' })).toBeVisible();
-    expect(requests[1]).toMatchObject({ name: 'Sample Buyer', email: 'buyer@example.com', replyto: 'buyer@example.com', topic: 'Catalogue Request', message: 'Could you send the Durian Export catalogue?' });
+    expect(requests[1]).toMatchObject({ name: 'Sample Buyer', email: 'buyer@example.com', replyto: 'buyer@example.com', topic: 'Catalogue Request', message: 'Could you send the Gattani catalogue?' });
     await form.getByRole('button', { name: 'Send another message' }).click();
     await expect(form.getByLabel('Full name')).toHaveValue('');
     await expect(form.getByLabel('Subject')).toHaveValue('Catalogue Request');

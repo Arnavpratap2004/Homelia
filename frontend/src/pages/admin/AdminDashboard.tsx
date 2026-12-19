@@ -1484,7 +1484,7 @@ const AdminDashboard = () => {
                                 <span className="adm-empty-icon adm-empty-icon--tile"><Package aria-hidden="true" /></span>
                                 <div>
                                     <h2>Products are managed in the catalogue</h2>
-                                    <p>Browse and filter every Durian and Rockstar laminate from the storefront catalogue.</p>
+                                    <p>Browse and filter Gattani laminates in the storefront catalogue.</p>
                                     <Link to="/catalog" target="_blank" rel="noopener noreferrer" className="adm-text-link adm-text-link--underline">Browse catalogue <ArrowUpRight aria-hidden="true" /></Link>
                                 </div>
                             </div>

@@ -5,6 +5,7 @@ import { productsApi } from '../api';
 import { ProductImage } from '../components/ProductCard';
 import { useCart } from '../context/CartContext';
 import { useSaved } from '../context/SavedContext';
+import { gattani } from '../data/gattani';
 import { formatPrice, getProductById, type Product } from '../data/products';
 import { canOrder, cartEntry, quoteFor, storefrontProduct } from '../data/storefront';
 import './ProductDetail.css';
@@ -16,7 +17,7 @@ function ProductView({ product }: { product: Product }) {
     const [added, setAdded] = useState(false);
     const quantity = Math.max(product.moq, requestedQuantity ?? product.moq);
     const isSaved = saved.some(item => item.id === product.id);
-    const brand = product.brand === 'durian' ? 'Durian Laminates' : 'Rockstar Laminates';
+    const brand = gattani.name;
     const specs = Object.entries({
         Finish: product.finish,
         Thickness: product.thickness,
@@ -30,7 +31,7 @@ function ProductView({ product }: { product: Product }) {
             <section className="store-product-grid" aria-labelledby="store-product-name">
                 <div className="store-product-photo" style={{ background: product.colors[0] }}><ProductImage product={product} />{product.bestseller && <span className="pc-badge">Bestseller</span>}</div>
                 <div className="store-product-copy">
-                    <div className="store-product-brand"><Link to={`/brands/${product.brand}`}>{brand}</Link><button className="store-product-save" type="button" aria-pressed={isSaved} aria-label={`Save ${product.name}`} onClick={() => toggleSaved(product)}><Heart size={21} fill={isSaved ? 'currentColor' : 'none'} /></button></div>
+                    <div className="store-product-brand"><Link to={gattani.path}>{brand}</Link><button className="store-product-save" type="button" aria-pressed={isSaved} aria-label={`Save ${product.name}`} onClick={() => toggleSaved(product)}><Heart size={21} fill={isSaved ? 'currentColor' : 'none'} /></button></div>
                     <h1 id="store-product-name">{product.name}</h1>
                     <p className="store-product-meta">{[product.texture, product.sku].filter(Boolean).join(' · ')}</p>
                     {product.description && <p className="store-product-description">{product.description}</p>}
@@ -57,7 +58,7 @@ function ProductView({ product }: { product: Product }) {
             <section className="store-product-details" aria-labelledby="store-product-details-title">
                 <div><h2 id="store-product-details-title">Finish &amp; specifications</h2><dl>{specs.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></div>
                 <div><h2>For your space</h2>{product.applications.length > 0 && <p>{product.applications.map(application => application.replace(/-/g, ' ')).join(' · ')}</p>}
-                    <p>See more designs and finishes in the brand catalogues.</p><Link to={`/brands/${product.brand}`} className="editorial-link">Explore {brand} <ArrowRight size={18} /></Link></div>
+                    <p>See more designs and finishes in the brand catalogues.</p><Link to={gattani.path} className="editorial-link">Explore {brand} <ArrowRight size={18} /></Link></div>
             </section>
         </div>
     );

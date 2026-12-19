@@ -4,16 +4,15 @@ import { ArrowRight, Check, Heart, Search, ShoppingBag, SlidersHorizontal } from
 import { ProductImage } from '../components/ProductCard';
 import { useCart } from '../context/CartContext';
 import { useSaved } from '../context/SavedContext';
-import { brands, categories, finishOptions, formatPrice, products, type Product } from '../data/products';
+import GattaniFinishGrid from '../components/GattaniFinishGrid';
+import { brands, categories, finishOptions, formatPrice, productBrandName, type Product } from '../data/products';
 import { canOrder, cartEntry, editorialImage, highPriority, matchesTexture, moods, quoteFor, textureGroups } from '../data/storefront';
 import './Basket.css';
 import './Wishlist.css';
 
-const starterSkus = ['DUR-WG-001', 'DUR-WG-002', 'DUR-ST-001'];
-const suggestions = products.filter(product => starterSkus.includes(product.sku));
 const filterKeys = ['brand', 'texture', 'finish', 'category', 'mood'] as const;
 const finishLabel = (finish: Product['finish']) => finishOptions.find(option => option.value === finish)?.label ?? finish.replace(/^./, char => char.toUpperCase());
-const brandLabel = (brand: Product['brand']) => brand === 'durian' ? 'Durian' : 'Rockstar';
+const brandLabel = productBrandName;
 
 function WishlistCard({ product, onRemove }: { product: Product; onRemove: () => void }) {
     const { addToCart, isInCart } = useCart();
@@ -131,21 +130,9 @@ export default function Wishlist() {
                             </div>
                         </section>
                         <section className="wishlist-starters" aria-labelledby="wishlist-starters-title">
-                            <h2 id="wishlist-starters-title">Save your first finish</h2>
-                            <ul>{suggestions.map(product => (
-                                <li key={product.id}>
-                                    <Link className="wishlist-suggestion" to={`/product/${product.id}`}>
-                                        <span className="wishlist-swatch" style={{ backgroundColor: product.colors[0] }}><ProductImage product={product} /></span>
-                                        <span><strong>{product.name}</strong><span>{brandLabel(product.brand)} · {finishLabel(product.finish)}</span></span>
-                                    </Link>
-                                    <button className="wishlist-heart" type="button" aria-label={`Save ${product.name}`} onClick={() => {
-                                        nextFocus.current = -1;
-                                        toggleSaved(product);
-                                        if (filtered) clearFilters();
-                                        setAnnouncement(`${product.name} saved to your wishlist.`);
-                                    }}><Heart size={25} aria-hidden="true" /></button>
-                                </li>
-                            ))}</ul>
+                            <h2 id="wishlist-starters-title">Explore Gattani finishes</h2>
+                            <p>Illustrative finishes</p>
+                            <GattaniFinishGrid />
                         </section>
                     </>
                 ) : (

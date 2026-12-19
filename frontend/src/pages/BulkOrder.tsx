@@ -155,7 +155,7 @@ function BulkOrder() {
                             <Link to="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">Bulk orders</span>
                         </nav>
                         <h1 id="bulk-title">Bulk orders &amp; <em>trade partnerships</em></h1>
-                        <p>Volume pricing on Durian and Rockstar laminates for architects, designers, contractors and dealers.</p>
+                        <p>Volume pricing on Gattani laminates for architects, designers, contractors and dealers.</p>
                         <div className="bo-actions">
                             <a href="#bulk-enquiry" className="bo-button">Start bulk enquiry <ArrowRight size={19} /></a>
                             <a href="#bulk-sales" className="bo-text-link">Talk to sales</a>
@@ -303,7 +303,7 @@ function BulkOrder() {
             <section className="bo-dealer" aria-labelledby="bulk-dealer-title">
                 <div className="bo-dealer-copy">
                     <h2 id="bulk-dealer-title">Become a dealer.</h2>
-                    <p>Talk to our trade team about territories, margins and stocking Durian and Rockstar laminates.</p>
+                    <p>Talk to our trade team about territories, margins and stocking Gattani laminates.</p>
                     <Link to="/contact?topic=dealer" className="bo-button">Explore dealer partnerships <ArrowRight size={19} /></Link>
                 </div>
                 <img src={`${images}/dealer-showroom.webp`} width="854" height="481" alt="A laminate showroom with woodgrain and stone finish displays" loading="lazy" decoding="async" />

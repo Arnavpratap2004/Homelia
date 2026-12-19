@@ -14,7 +14,7 @@ const ComingSoon = () => {
                     We're working hard to bring you our complete product catalog.
                 </p>
                 <p className="coming-soon-description">
-                    Our premium laminate collection from Durian and Rockstar is being curated
+                    Our premium laminate collection from Gattani Laminates is being curated
                     with care. Subscribe to get notified when we launch!
                 </p>
 

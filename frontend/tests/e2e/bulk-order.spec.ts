@@ -29,7 +29,7 @@ test('bulk wizard validates both steps, preserves details and can retry a failed
     await page.goto('/bulk-order');
     await page.getByRole('link', { name: 'Start bulk enquiry' }).click();
     await expect(page).toHaveURL(/#bulk-enquiry$/);
-    await page.getByRole('radio', { name: 'Durian' }).check();
+    await page.getByRole('radio', { name: 'Gattani' }).check();
     await page.getByRole('checkbox', { name: 'Decorative' }).check();
     await page.getByRole('checkbox', { name: 'Exterior' }).check();
     await page.getByLabel('Estimated sheets per order').fill('0');
@@ -40,7 +40,7 @@ test('bulk wizard validates both steps, preserves details and can retry a failed
     await page.getByLabel('Project notes').fill('Walnut finishes for a hotel fit-out.');
     await page.getByRole('button', { name: 'Continue to business details' }).click();
     const sidebar = page.getByRole('complementary', { name: 'Your enquiry' });
-    for (const detail of ['Durian', 'Decorative, Exterior', '200 sheets', 'Quarterly']) {
+    for (const detail of ['Gattani', 'Decorative, Exterior', '200 sheets', 'Quarterly']) {
         await expect(sidebar.getByText(detail, { exact: true })).toBeVisible();
     }
     await page.getByRole('button', { name: 'Send bulk enquiry' }).click();
@@ -56,7 +56,7 @@ test('bulk wizard validates both steps, preserves details and can retry a failed
     await page.locator('summary').filter({ hasText: 'Additional business details' }).click();
     await page.getByLabel('PIN code', { exact: true }).fill('800001');
     await sidebar.getByRole('button', { name: 'Edit order details' }).click();
-    await expect(page.getByRole('radio', { name: 'Durian' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Gattani' })).toBeChecked();
     await expect(page.getByLabel('Estimated sheets per order')).toHaveValue('200');
     await page.getByRole('checkbox', { name: 'Exterior' }).uncheck();
     await page.getByRole('button', { name: 'Continue to business details' }).click();
@@ -68,7 +68,7 @@ test('bulk wizard validates both steps, preserves details and can retry a failed
     await page.getByRole('button', { name: 'Send bulk enquiry' }).click();
     await expect(page.getByRole('heading', { name: 'Bulk enquiry sent' })).toBeFocused();
     expect(requests).toHaveLength(2);
-    expect(requests[1]).toMatchObject({ company_name: 'Test Studio', preferred_brand: 'durian', product_categories: 'decorative', estimated_volume: '200', order_frequency: 'quarterly', city: 'Patna', state: 'Bihar', pincode: '800001', special_requirements: 'Walnut finishes for a hotel fit-out.', replyto: 'buyer@example.com' });
+    expect(requests[1]).toMatchObject({ company_name: 'Test Studio', preferred_brand: 'gattani', product_categories: 'decorative', estimated_volume: '200', order_frequency: 'quarterly', city: 'Patna', state: 'Bihar', pincode: '800001', special_requirements: 'Walnut finishes for a hotel fit-out.', replyto: 'buyer@example.com' });
     await expect(page.getByText(requests[1].reference_id, { exact: true })).toBeVisible();
 });
 

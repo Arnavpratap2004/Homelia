@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Heart, ShoppingBag } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useSaved } from '../context/SavedContext';
-import { formatPrice, type Product } from '../data/products';
+import { formatPrice, productBrandName, type Product } from '../data/products';
 import { canOrder, cartEntry, quoteFor } from '../data/storefront';
 import './ProductCard.css';
 
@@ -28,7 +28,7 @@ const ProductCard = ({ product, viewMode = 'grid', presentation, imageSrc, eager
     const finish = product.finish.charAt(0).toUpperCase() + product.finish.slice(1);
     const brandFeature = presentation === 'brand-feature';
     const finishDetails = [product.texture, finish].filter(Boolean).join(' · ');
-    const brandDetails = `${product.brand === 'durian' ? 'Durian' : 'Rockstar'} · ${finishDetails}`;
+    const brandDetails = `${productBrandName(product.brand)} · ${finishDetails}`;
     const bagIcon = catalog || brandFeature;
 
     return (

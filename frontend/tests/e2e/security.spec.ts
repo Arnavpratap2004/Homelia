@@ -85,7 +85,7 @@ test('converting a quote asks where to deliver and sends that address', async ({
     await dialog.getByLabel('Address').fill('Gate 2, Plot 4, Industrial Area');
     await dialog.getByRole('button', { name: 'Convert to order' }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('status')).toContainText('Quote converted to an order');
+    await expect(page.getByRole('status').filter({ hasText: 'Quote converted to an order' })).toBeVisible();
 });
 
 test('admin invoices escape customer-entered text', async ({ page }) => {

@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { mockGattaniInventory } from '../fixtures/gattani-products';
 
 const walnut = 'American Walnut Classic';
 const oak = 'Nordic Oak Natural';
 const slate = 'Charcoal Slate';
 const wishlist = '/catalog?saved=1';
 
-test.beforeEach(async ({ page }) => {
-    await page.route('**/api/products?*', route => route.abort());
-});
+test.beforeEach(async ({ page }) => mockGattaniInventory(page));
 
 test('empty cart matches the desktop composition and offers working texture and wishlist shortcuts', async ({ page }) => {
     await page.setViewportSize({ width: 1586, height: 992 });
@@ -37,7 +36,7 @@ test('saved finishes can be searched, filtered, sorted and removed without affec
     await expect(page.getByText('3 saved', { exact: true })).toBeVisible();
     await page.getByRole('combobox', { name: 'Sort by' }).selectOption('price-low');
     await expect(cards.getByRole('heading')).toHaveText([walnut, oak, slate]);
-    await page.getByRole('searchbox', { name: 'Search saved finishes' }).fill('dur-wg-002');
+    await page.getByRole('searchbox', { name: 'Search saved finishes' }).fill('gat-wg-002');
     await expect(cards.getByRole('heading')).toHaveText([oak]);
     await page.getByRole('searchbox', { name: 'Search saved finishes' }).fill('not-a-finish');
     await expect(page.getByRole('heading', { name: 'No matching saved finishes' })).toBeVisible();
@@ -55,9 +54,12 @@ test('saved finishes can be searched, filtered, sorted and removed without affec
 test('mobile wishlist starter and minimum-order cart are usable at 320px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto(wishlist);
-    await expect(page.getByRole('heading', { name: 'Save your first finish' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Explore Gattani finishes' })).toBeVisible();
+    await page.locator('.wishlist-empty').getByRole('link', { name: 'Explore laminates' }).click();
     await page.getByRole('button', { name: `Save ${walnut}` }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Saved finishes' })).toBeFocused();
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('link', { name: 'Wishlist (1)' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Saved finishes' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     const card = page.locator('.wishlist-card');
     await card.getByRole('button', { name: 'Add 10 sheets' }).click();
@@ -87,5 +89,5 @@ test('wishlist preserves a quote-only finish and pre-fills the existing quote fl
     await expect(card.getByText('Price on Request')).toBeVisible();
     await expect(card.getByRole('button', { name: /^Add/ })).toHaveCount(0);
     await card.getByRole('link', { name: 'Request a quote' }).click();
-    await expect(page.locator('textarea[name=products]')).toHaveValue('Exterior Teak (DUR-EX-001)');
+    await expect(page.locator('textarea[name=products]')).toHaveValue('Exterior Teak (GAT-EX-001)');
 });

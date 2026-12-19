@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, matchPath, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Routes, Route, matchPath, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { SavedProvider } from './context/SavedContext';
@@ -28,10 +28,13 @@ import DealerLogin from './pages/dealer/DealerLogin';
 import BusinessLogin from './pages/BusinessLogin';
 import ScrollToTop from './components/ScrollToTop';
 import RouteMeta from './components/RouteMeta';
+import { gattani } from './data/gattani';
 
-const BrandPage = lazy(() => import('./pages/BrandPage'));
-const DurianPage = lazy(() => import('./pages/DurianPage'));
-const RockstarPage = lazy(() => import('./pages/RockstarPage'));
+const GattaniPage = lazy(() => import('./pages/GattaniPage'));
+// Retired brand pages are kept in source and are no longer loaded by the storefront.
+// const BrandPage = lazy(() => import('./pages/BrandPage'));
+// const DurianPage = lazy(() => import('./pages/DurianPage'));
+// const RockstarPage = lazy(() => import('./pages/RockstarPage'));
 
 // Layout wrapper that conditionally shows Header/Footer
 function AppLayout({ children }: { children: React.ReactNode }) {
@@ -77,15 +80,12 @@ function App() {
                             <Route path="/catalog" element={<Catalog />} />
                             <Route path="/product/:id" element={<ProductDetail />} />
 
-                            <Route path="/brands/durian" element={
-                                <Suspense fallback={<p className="route-loading" role="status">Loading Durian Laminates…</p>}><DurianPage /></Suspense>
+                            <Route path={gattani.path} element={
+                                <Suspense fallback={<p className="route-loading" role="status">Loading Gattani Laminates…</p>}><GattaniPage /></Suspense>
                             } />
-                            <Route path="/brands/rockstar" element={
-                                <Suspense fallback={<p className="route-loading" role="status">Loading Rockstar Laminates…</p>}><RockstarPage /></Suspense>
-                            } />
-                            <Route path="/brands/:brandId" element={
-                                <Suspense fallback={<p className="route-loading" role="status">Loading brand catalogues…</p>}><BrandPage /></Suspense>
-                            } />
+                            {['/brands', '/brands/durian', '/brands/rockstar'].map(path => (
+                                <Route key={path} path={path} element={<Navigate to={gattani.path} replace />} />
+                            ))}
 
                             <Route path="/request-quote" element={<RequestQuote />} />
                             <Route path="/sample-order" element={<SampleOrder />} />

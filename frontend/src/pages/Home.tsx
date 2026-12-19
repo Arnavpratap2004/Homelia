@@ -3,18 +3,20 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { productsApi } from '../api';
 import ProductCard from '../components/ProductCard';
-import { brands, categories, getFeaturedProducts } from '../data/products';
+import GattaniFinishGrid from '../components/GattaniFinishGrid';
+import { gattani, gattaniApplications, gattaniImage } from '../data/gattani';
+import type { Product } from '../data/products';
 import { catalogueRequestPath, editorialImage, highPriority, moods, storefrontProducts } from '../data/storefront';
 import './Home.css';
 
-const stats = [['500+', 'Designs'], ['2', 'Premium brands'], ['1,000+', 'Projects']];
+const stats = [['3', 'Finish families'], ['Gattani', 'Featured brand'], ['1,000+', 'Projects']];
 const projectLinks = [
     { name: 'Bulk orders', description: 'Get volume pricing for larger orders.', to: '/bulk-order' },
     { name: 'Request a quote', description: 'Share your finishes and quantities for a project price.', to: '/request-quote' },
-    { name: 'Request a catalogue', description: 'Browse the Durian and Rockstar collections.', to: catalogueRequestPath },
+    { name: 'Request a catalogue', description: 'Ask for the latest Gattani catalogue.', to: catalogueRequestPath },
 ];
 const benefits = [
-    ['Authorized distributor', 'Durian & Rockstar'],
+    ['Featured brand', gattani.name],
     ['Dealer pricing', 'For bulk orders'],
     ['Expert support', 'Material and project guidance'],
     ['GST invoicing', 'For business purchases'],
@@ -24,7 +26,6 @@ const stories = [
     { name: 'Priya Sharma', role: 'Architect, Delhi', quote: 'Two years of consistent quality and service. The sample service is fantastic—clients love seeing the actual textures.' },
     { name: 'Amit Mehta', role: 'Contractor, Bangalore', quote: 'Quick delivery and genuine products. The quote system saves considerable time on large commercial projects.' },
 ];
-const fallbackFeatured = getFeaturedProducts().slice(0, 3);
 
 function Scene({ name, priority = false }: { name: string; priority?: boolean }) {
     return (
@@ -36,23 +37,15 @@ function Scene({ name, priority = false }: { name: string; priority?: boolean })
 }
 
 function Home() {
-    const [featured, setFeatured] = useState(fallbackFeatured);
+    const [featured, setFeatured] = useState<Product[]>([]);
     const [storyIndex, setStoryIndex] = useState(1);
     const story = stories[storyIndex];
-    const walnut = featured.find(product => product.sku === 'DUR-WG-001');
 
     useEffect(() => {
         let cancelled = false;
-        productsApi.getFeatured().then(response => {
-            const live = storefrontProducts(response.data);
-            if (!cancelled && response.success && live.length) {
-                const priority = (sku: string) => {
-                    const index = fallbackFeatured.findIndex(product => product.sku === sku);
-                    return index === -1 ? fallbackFeatured.length : index;
-                };
-                setFeatured(live.sort((a, b) => priority(a.sku) - priority(b.sku)).slice(0, 3));
-            }
-        }).catch(() => { /* Keep the seed collection available offline. */ });
+        productsApi.list({ brand: gattani.apiBrand, featured: true, limit: 3 }).then(response => {
+            if (!cancelled && response.success) setFeatured(storefrontProducts(response.data).slice(0, 3));
+        }).catch(() => { /* Keep the illustrative finishes available offline. */ });
         return () => { cancelled = true; };
     }, []);
 
@@ -71,7 +64,7 @@ function Home() {
                                 <Link to={catalogueRequestPath} className="editorial-link">Request catalogue</Link>
                             </div>
                         </div>
-                        <Link to={walnut ? `/product/${walnut.id}` : '/catalog?q=walnut'} className="home-hotspot">
+                        <Link to="/catalog?texture=woodgrains" className="home-hotspot">
                             <img src={editorialImage('walnut-swatch')} alt="" width="52" height="52" />
                             <span>Walnut woodgrain</span><ArrowRight size={19} />
                         </Link>
@@ -112,24 +105,20 @@ function Home() {
                 </div>
             </section>
 
-            <section className="home-dark" aria-labelledby="home-partners-title">
-                <div className="home-partners store-wrap">
-                    <div className="home-partners-intro">
-                        <h2 id="home-partners-title">Our partners</h2>
-                        <p>Authorized distributor</p>
+            <section className="home-gattani" id="featured-brand" aria-labelledby="home-gattani-title">
+                <div className="home-gattani-art"><img src={gattaniImage('feature')} width="1227" height="483" alt="" loading="lazy" decoding="async" /></div>
+                <div className="home-gattani-inner store-wrap">
+                    <div className="home-gattani-copy">
+                        <p className="home-gattani-kicker">Featured Brand</p>
+                        <h2 id="home-gattani-title">{gattani.name}</h2>
+                        <p className="home-gattani-lead">Woodgrains, matte and gloss finishes.</p>
+                        <div className="home-gattani-actions">
+                            <Link to={gattani.path} className="home-primary">Explore Gattani</Link>
+                            <Link to={catalogueRequestPath} className="editorial-link">Request catalogue</Link>
+                        </div>
                     </div>
-                    {brands.map(brand => (
-                        <Link to={`/brands/${brand.id}`} className="home-partner" key={brand.id}>
-                            <div className="home-partner-copy">
-                                <img src={editorialImage(`${brand.id}-mark`)} alt="" className={`home-partner-mark mark-${brand.id}`} loading="lazy" decoding="async" />
-                                <h3>{brand.name}</h3>
-                                <p>{brand.collections.slice(0, 3).join(' · ')}</p>
-                                <span className="editorial-link">Explore {brand.id === 'durian' ? 'Durian' : 'Rockstar'} <ArrowRight size={18} /></span>
-                            </div>
-                            <img src={editorialImage(`${brand.id}-sheets`)} alt="" className="home-partner-sheets" loading="lazy" decoding="async" />
-                        </Link>
-                    ))}
                 </div>
+                <p className="home-gattani-note">Illustrative finishes</p>
             </section>
 
             <section className="home-featured store-wrap" aria-labelledby="home-featured-title">
@@ -137,9 +126,9 @@ function Home() {
                     <h2 id="home-featured-title">Featured collection</h2>
                     <Link to="/catalog" className="editorial-link">View all laminates <ArrowRight size={19} /></Link>
                 </div>
-                <div className="home-featured-grid">
+                {featured.length ? <div className="home-featured-grid">
                     {featured.map(product => <ProductCard key={product.id} product={product} />)}
-                </div>
+                </div> : <><p className="home-finish-note">Illustrative finishes</p><GattaniFinishGrid /></>}
             </section>
 
             <section className="home-application-band" aria-labelledby="home-applications-title">
@@ -148,10 +137,9 @@ function Home() {
                     <div>
                         <h2 id="home-applications-title">Shop by application</h2>
                         <ul className="home-application-list">
-                            {categories.map(category => (
-                                <li key={category.id}><Link to={`/catalog?category=${category.id}`}>
-                                    <span>{category.name.toLowerCase().replace(/^./, char => char.toUpperCase())}</span>
-                                    <span className="home-category-count">{category.count} products</span><ArrowRight size={22} />
+                            {gattaniApplications.map(application => (
+                                <li key={application.id}><Link to={`${gattani.path}#gattani-${application.id}`}>
+                                    <span>{application.name}</span><ArrowRight size={22} />
                                 </Link></li>
                             ))}
                         </ul>
@@ -177,7 +165,7 @@ function Home() {
                 <div className="home-local-copy">
                     <p className="home-eyebrow">Showroom in Patna</p>
                     <h2 id="home-local-title">Laminates &amp; sunmica in <em>Patna</em></h2>
-                    <p>Choose laminates for your home interior in person. Our showroom near RPS More carries Durian and Rockstar sheets, from woodgrain and marble looks to high gloss, for kitchens, wardrobes, beds, doors and wall panels.</p>
+                    <p>Choose laminates for your home interior in person. Our showroom near RPS More carries Gattani laminates, from woodgrains and soft mattes to gloss finishes, for kitchens, wardrobes, furniture and wall panels.</p>
                     <p>Homeowners, interior designers, carpenters and contractors across Patna and Bihar buy from us at dealer rates, with GST invoices and delivery anywhere in India.</p>
                     <div className="home-actions">
                         <Link to="/contact#visit-patna" className="home-primary">Visit the showroom <ArrowRight size={18} /></Link>

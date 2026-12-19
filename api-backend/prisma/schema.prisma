@@ -108,6 +108,7 @@ model Product {
 enum Brand {
   DURIAN
   ROCKSTAR
+  GATTANI
 }
 
 enum Category {

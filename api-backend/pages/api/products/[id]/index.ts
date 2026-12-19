@@ -8,7 +8,7 @@ import { PUBLIC_PRODUCT_SELECT } from '../../../../lib/selects';
 const createProductSchema = z.object({
   name: z.string().min(2),
   productCode: z.string().min(3),
-  brand: z.enum(['DURIAN', 'ROCKSTAR']),
+  brand: z.enum(['DURIAN', 'ROCKSTAR', 'GATTANI']),
   category: z.enum(['DECORATIVE', 'COMPACT', 'EXTERIOR', 'FIRE_RETARDANT', 'ANTI_BACTERIAL']),
   collection: z.string().optional(),
   finish: z.enum(['MATTE', 'GLOSSY', 'SUEDE', 'TEXTURED', 'HIGH_GLOSS', 'SILK', 'METALLIC']),

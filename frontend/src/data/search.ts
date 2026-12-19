@@ -65,7 +65,7 @@ const fieldCache = new WeakMap<Product, Field[]>();
 function fieldsOf(product: Product): Field[] {
     const cached = fieldCache.get(product);
     if (cached) return cached;
-    // "loose" fields also match partial words, so typing "roc" or "wal" finds Rockstar or Walnut
+    // "loose" fields also match partial words, so typing "gat" or "wal" finds Gattani or walnut
     const build = (text: string, weight: number, loose: boolean): Field => ({ tokens: words(text).map(stem), text: text.toLowerCase(), weight, loose });
     const fields = [
         build(product.name, 10, true),

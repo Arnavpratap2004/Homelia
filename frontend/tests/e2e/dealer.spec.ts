@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const dealer = { id: 'dealer-1', name: 'Test Dealer', email: 'dealer@homelia.in', phone: '+91 98765 43211', companyName: 'Laminate Hub', gstNumber: '27AAAAA0000A1Z6', role: 'DEALER', creditLimit: 650000, isVerified: true };
-const product = { id: 'p1', name: 'Durian American Walnut', sku: 'DU-1001' };
+const product = { id: 'p1', name: 'Test Walnut', sku: 'GAT-1001', brand: 'GATTANI' };
 
 async function signInAsDealer(page: Page, quotes: unknown[] = []) {
     await page.addInitScript(user => {

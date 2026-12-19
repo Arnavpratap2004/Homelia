@@ -5,8 +5,8 @@ import { productsApi } from '../api';
 import ProductCard from '../components/ProductCard';
 import { brands, categories, products as seedProducts, type Product } from '../data/products';
 import { editorialImage, highPriority, matchesTexture, moods, storefrontProducts, textureGroups } from '../data/storefront';
-import { durianCollections } from '../data/durian';
-import { rockstarCollections } from '../data/rockstar';
+import { gattani, gattaniQuotePath } from '../data/gattani';
+import GattaniFinishGrid from '../components/GattaniFinishGrid';
 import CatalogFilters, { catalogBrandName, catalogFinishes, type CatalogFilterState } from './CatalogFilters';
 import Wishlist from './Wishlist';
 import { isNarrowingQuery, popularSearches, searchProducts } from '../data/search';
@@ -17,11 +17,6 @@ const sortOptions = [
     { id: 'featured', label: 'Featured' }, { id: 'price-low', label: 'Price: low to high' },
     { id: 'price-high', label: 'Price: high to low' }, { id: 'name', label: 'Name: A to Z' },
 ];
-const openingSkus = new Map(['DUR-WG-001', 'DUR-WG-002', 'DUR-HG-001'].map((sku, index) => [sku, index]));
-const catalogImages: Record<string, string> = {
-    '/editorial/rockstar/finish-bronze.webp': editorialImage('catalog/bronze'),
-    '/editorial/rockstar/finish-teak.webp': editorialImage('catalog/teak'),
-};
 
 function readFilters(params: URLSearchParams): CatalogFilterState {
     const selection = [...new Set(params.getAll('brand'))].filter(value => brands.some(brand => brand.id === value));
@@ -31,12 +26,10 @@ function readFilters(params: URLSearchParams): CatalogFilterState {
         finishes: [...new Set(params.getAll('finish'))].filter(value => catalogFinishes.some(finish => finish.value === value)),
         mood: moods.find(item => item.id === params.get('mood'))?.id || '',
         texture: textureGroups.find(item => item.id === params.get('texture'))?.id || '',
-        durianCollection: selection.length === 1 && selection[0] === 'durian' ? durianCollections.find(item => item.id === params.get('durianCollection'))?.id || '' : '',
-        rockstarCollection: selection.length === 1 && selection[0] === 'rockstar' ? rockstarCollections.find(item => item.id === params.get('rockstarCollection'))?.id || '' : '',
     };
 }
 
-const filterKeys = ['category', 'brand', 'finish', 'mood', 'texture', 'durianCollection', 'rockstarCollection'] as const;
+const filterKeys = ['category', 'brand', 'finish', 'mood', 'texture'] as const;
 type FilterKey = (typeof filterKeys)[number];
 
 function ExploreCatalog() {
@@ -53,9 +46,6 @@ function ExploreCatalog() {
     const category = categories.find(item => item.id === filters.category);
     const texture = textureGroups.find(group => group.id === filters.texture);
     const mood = moods.find(item => item.id === filters.mood);
-    const durian = durianCollections.find(item => item.id === filters.durianCollection);
-    const rockstar = rockstarCollections.find(item => item.id === filters.rockstarCollection);
-    const collection = durian || rockstar;
     const q = params.get('q') || '';
     const sort = sortOptions.find(option => option.id === params.get('sort'))?.id || 'featured';
     const source = liveProducts?.length ? liveProducts : seedProducts;
@@ -68,7 +58,7 @@ function ExploreCatalog() {
                 const loaded = new Map<string, Product>();
                 let hasNext = true;
                 while (!cancelled && hasNext) {
-                    const response = await productsApi.list({ page, limit: 100 });
+                    const response = await productsApi.list({ page, limit: 100, brand: gattani.apiBrand });
                     if (!response.success || !Array.isArray(response.data) || cancelled) break;
                     storefrontProducts(response.data).forEach(product => loaded.set(product.id, product));
                     setLiveProducts([...loaded.values()]);
@@ -88,7 +78,7 @@ function ExploreCatalog() {
             const text = [product.name, product.sku, product.texture, product.finish, product.brand, ...(product.emotionTags || [])].join(' ');
             return (!category || product.category === category.id) && (!filters.brands.length || filters.brands.includes(product.brand))
                 && (!filters.finishes.length || filters.finishes.includes(product.finish)) && (!mood || mood.match.test(text))
-                && (!collection || collection.matches(product)) && (!texture || matchesTexture(product, texture));
+                && (!texture || matchesTexture(product, texture));
         });
         const matched = searchProducts(filtered, q);
         // A real search keeps its best matches first unless the shopper picks another order
@@ -99,10 +89,9 @@ function ExploreCatalog() {
                 if (a.price === null || b.price === null) return Number(a.price === null) - Number(b.price === null);
                 return sort === 'price-low' ? a.price - b.price : b.price - a.price;
             }
-            return (openingSkus.get(a.sku) ?? openingSkus.size) - (openingSkus.get(b.sku) ?? openingSkus.size)
-                || Number(b.featured) - Number(a.featured);
+            return Number(b.featured) - Number(a.featured);
         });
-    }, [source, q, narrowing, category, filters, mood, sort, collection, texture]);
+    }, [source, q, narrowing, category, filters, mood, sort, texture]);
 
     useEffect(() => { setVisibleCount(batchSize); }, [params]);
 
@@ -127,8 +116,6 @@ function ExploreCatalog() {
         if (draft.category) next.set('category', draft.category);
         if (draft.mood) next.set('mood', draft.mood);
         if (draft.texture) next.set('texture', draft.texture);
-        if (draft.brands.length === 1 && draft.brands[0] === 'durian' && draft.durianCollection) next.set('durianCollection', draft.durianCollection);
-        if (draft.brands.length === 1 && draft.brands[0] === 'rockstar' && draft.rockstarCollection) next.set('rockstarCollection', draft.rockstarCollection);
         commitParams(next);
         setFiltersOpen(false);
     }
@@ -136,8 +123,6 @@ function ExploreCatalog() {
     function removeFilter(key: FilterKey, value: string) {
         const next = new URLSearchParams(latestParams.current);
         next.delete(key, value);
-        if (key === 'brand' && value === 'durian') next.delete('durianCollection');
-        if (key === 'brand' && value === 'rockstar') next.delete('rockstarCollection');
         commitParams(next);
         filterTrigger.current?.focus({ preventScroll: true });
     }
@@ -151,8 +136,6 @@ function ExploreCatalog() {
     }
 
     const linkedFilters = [
-        ...(durian ? [{ key: 'durianCollection' as const, label: durian.title, value: durian.id }] : []),
-        ...(rockstar ? [{ key: 'rockstarCollection' as const, label: rockstar.title, value: rockstar.id }] : []),
         ...(texture ? [{ key: 'texture' as const, label: texture.label, value: texture.id }] : []),
     ];
     const chips: { key: FilterKey; label: string; value: string }[] = [
@@ -162,7 +145,12 @@ function ExploreCatalog() {
         ...catalogFinishes.filter(finish => filters.finishes.includes(finish.value)).map(finish => ({ key: 'finish' as const, ...finish })),
         ...(mood ? [{ key: 'mood' as const, label: mood.title, value: mood.id }] : []),
     ];
-    const title = collection ? `${durian ? 'Durian' : 'Rockstar'} ${collection.title}` : mood?.title || texture?.label || category?.name || 'Explore laminates';
+    const isGloss = filters.finishes.length === 2 && filters.finishes.includes('glossy') && filters.finishes.includes('high-gloss');
+    const finishTitle = isGloss ? 'Gloss' : filters.finishes.length === 1 ? catalogFinishes.find(finish => finish.value === filters.finishes[0])?.label : undefined;
+    const title = mood?.title || texture?.label || category?.name || finishTitle || 'Explore laminates';
+    const showFinishPreviews = !source.length && !narrowing && !chips.some(chip => chip.key !== 'brand');
+    const quotedFinish = narrowing ? q.trim() : title === 'Explore laminates' ? '' : title;
+    const quotePath = quotedFinish ? `${gattaniQuotePath}&${new URLSearchParams({ product: quotedFinish })}` : gattaniQuotePath;
 
     return (
         <div className="store-catalog">
@@ -171,7 +159,7 @@ function ExploreCatalog() {
                 <div className="catalog-wrap catalog-hero-copy">
                     <nav aria-label="Breadcrumb"><Link to="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">Laminates</span></nav>
                     <h1>{title}</h1>
-                    <p>Browse finishes from Durian and Rockstar.</p>
+                    <p>Browse finishes from {gattani.name}.</p>
                 </div>
             </div>
             <div className="catalog-wrap store-catalog-body">
@@ -183,7 +171,7 @@ function ExploreCatalog() {
                     <button ref={filterTrigger} type="button" className="catalog-filter-toggle" aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
                         <SlidersHorizontal size={22} strokeWidth={1.7} aria-hidden="true" />Filters{chips.length > 0 && <span className="catalog-filter-count">{chips.length}</span>}
                     </button>
-                    <p className="catalog-count" role="status">{loading && !results.length ? 'Loading laminates…' : `${results.length} ${results.length === 1 ? 'laminate' : 'laminates'}`}</p>
+                    <p className="catalog-count" role="status">{loading && !results.length ? 'Loading laminates…' : showFinishPreviews ? 'Illustrative finishes' : `${results.length} ${results.length === 1 ? 'laminate' : 'laminates'}`}</p>
                     <label className="catalog-sort">Sort by<span className="catalog-select">
                         <select value={sort} onChange={event => update('sort', event.target.value === 'featured' ? '' : event.target.value)}>
                             {sortOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
@@ -200,14 +188,23 @@ function ExploreCatalog() {
                     <section aria-label="Laminate results">
                         <h2 className="sr-only">Laminate results</h2>
                         <div className="store-catalog-grid">{results.slice(0, visibleCount).map((product, index) => (
-                            <ProductCard key={product.id} product={product} presentation="catalog" imageSrc={catalogImages[product.images[0]]} eagerImage={index < 3} />
+                            <ProductCard key={product.id} product={product} presentation="catalog" eagerImage={index < 3} />
                         ))}</div>
+                    </section>
+                ) : showFinishPreviews ? (
+                    <section aria-label="Illustrative Gattani finishes">
+                        <GattaniFinishGrid />
+                        <div className="store-catalog-empty">
+                            <h2>Ask about finishes and availability</h2>
+                            <p>These images are illustrative. Request the latest Gattani catalogue or ask us for a quote.</p>
+                            <div><Link to={`${gattani.path}#gattani-catalogue`} className="editorial-link">Catalogue library <ArrowRight size={18} aria-hidden="true" /></Link></div>
+                        </div>
                     </section>
                 ) : !loading && (
                     <div className="store-catalog-empty">
                         <Search size={29} strokeWidth={1.4} aria-hidden="true" />
-                        <h2>No matching laminates</h2>
-                        <p>{q.trim() ? <>Nothing matches “{q.trim()}”. Try a popular search, or ask us to help find a finish.</> : 'Try a different filter, or ask us to help find a finish.'}</p>
+                        <h2>No matching laminates listed</h2>
+                        <p>{q.trim() ? <>No listings match “{q.trim()}”. Ask us what’s available or try another search.</> : 'Ask us what’s available in this finish, or try a different filter.'}</p>
                         <ul className="catalog-chips catalog-suggestions" aria-label="Popular searches">
                             {popularSearches.map(term => <li key={term}><button type="button" onClick={() => {
                                 const next = new URLSearchParams(latestParams.current);
@@ -218,7 +215,7 @@ function ExploreCatalog() {
                         </ul>
                         <div>
                             {(q || chips.length > 0) && <button className="editorial-link" type="button" onClick={() => clearFilters(true)}>Clear search and filters</button>}
-                            <Link to="/contact" className="editorial-link">Contact us <ArrowRight size={18} aria-hidden="true" /></Link>
+                            <Link to={quotePath} className="editorial-link">Request a Gattani quote <ArrowRight size={18} aria-hidden="true" /></Link>
                         </div>
                     </div>
                 )}

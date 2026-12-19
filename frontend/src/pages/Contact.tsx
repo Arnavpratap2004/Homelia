@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowDown, ArrowRight, ArrowUpRight, CheckCircle2, Clock, Mail, MapPin, Phone } from 'lucide-react';
 import { sendInquiry } from '../api/inquiries';
+import { gattaniCataloguePath } from '../data/gattani';
 import './Contact.css';
 
 const phone = '+91 98352 68202';
@@ -11,8 +12,8 @@ const shortcuts = [
     ['Request a quote', '/request-quote'], ['Order samples', '/sample-order'],
     ['Browse catalogue', '/catalog'], ['FAQs', '/faq'],
 ];
-const topics = ['Sales Inquiry', 'Catalogue Request', 'Bulk Quote Request', 'Order Support', 'Dealer Registration', 'Account Support', 'Other'];
-const topicPrefills = new Map([['catalogue', 'Catalogue Request'], ['dealer', 'Dealer Registration'], ['account', 'Account Support']]);
+const topics = ['Sales Inquiry', 'Catalogue Request', 'Sample Request', 'Bulk Quote Request', 'Order Support', 'Dealer Registration', 'Account Support', 'Other'];
+const topicPrefills = new Map([['catalogue', 'Catalogue Request'], ['sample', 'Sample Request'], ['dealer', 'Dealer Registration'], ['account', 'Account Support']]);
 
 function ContactForm({ defaultSubject, defaultMessage }: { defaultSubject: string; defaultMessage: string }) {
     const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
@@ -62,7 +63,7 @@ function ContactForm({ defaultSubject, defaultMessage }: { defaultSubject: strin
                         <option value="">Select a topic</option>
                         {topics.map(topic => <option key={topic}>{topic}</option>)}
                     </select></label>
-                    <label>Message *<textarea name="message" placeholder="How can we help?" rows={5} defaultValue={defaultMessage} required /></label>
+                    <label><span id="reach-message-label">Message *</span><textarea aria-labelledby="reach-message-label" name="message" placeholder="How can we help?" rows={5} defaultValue={defaultMessage} required /></label>
                     {status === 'error' && <p className="reach-error" role="alert"><AlertCircle size={19} /> We couldn’t send your message. Check your details and try again, or call us.</p>}
                     <button type="submit" className="reach-button" disabled={status === 'sending'}>{status === 'sending' ? 'Sending…' : 'Send message'} <ArrowRight size={18} /></button>
                 </form>
@@ -75,17 +76,18 @@ export default function Contact() {
     const [params] = useSearchParams();
     const topic = params.get('topic');
     const catalogue = topic === 'catalogue';
+    const sample = topic === 'sample';
     const defaultSubject = topicPrefills.get(topic ?? '') ?? '';
-    const defaultMessage = catalogue && params.get('catalogue') === 'rockstar-lite' ? 'Please send me the Rockstar Lite catalogue when available.' : '';
+    const defaultMessage = catalogue ? 'Please send me the latest Gattani Laminates catalogue.' : '';
 
     return (
         <div className="reach-page">
             <div className="reach-opening">
                 <div className="reach-intro">
                     <nav className="reach-crumb" aria-label="Breadcrumb"><Link to="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">Contact</span></nav>
-                    <h1>{catalogue ? <>Request a <em>catalogue</em></> : <>Get in <em>touch.</em></>}</h1>
-                    <p>{catalogue ? 'Tell us which brand or collection you’re interested in.' : 'Ask us about a finish, a sample or an order.'}</p>
-                    {catalogue && <div className="reach-catalogues"><Link to="/brands/durian#durian-catalogues">Durian catalogues</Link><Link to="/brands/rockstar#rockstar-catalogues">Rockstar catalogues</Link></div>}
+                    <h1>{catalogue ? <>Request a <em>catalogue</em></> : sample ? <>Request a <em>sample</em></> : <>Get in <em>touch.</em></>}</h1>
+                    <p>{catalogue ? 'Ask for the latest Gattani Laminates catalogue.' : sample ? 'Tell us which Gattani finishes you’d like to see and where to send them.' : 'Ask us about a finish, a sample or an order.'}</p>
+                    {catalogue && <div className="reach-catalogues"><Link to={gattaniCataloguePath}>Gattani catalogue library</Link></div>}
                     <address>
                         <a href="tel:+919835268202"><Phone size={21} aria-hidden="true" /><span>{phone}</span></a>
                         <a href={`mailto:${email}`}><Mail size={21} aria-hidden="true" /><span>{email}</span></a>

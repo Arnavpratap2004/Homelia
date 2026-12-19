@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useSaved } from '../context/SavedContext';
 import { finishOptions, formatPrice, type Product } from '../data/products';
+import { isGattaniBrand } from '../data/storefront';
 import { formatAddress, invoiceDocument, openPrintable } from '../data/invoice';
 import './Dashboard.css';
 
@@ -152,6 +153,9 @@ const Dashboard = () => {
             const detail = await orderDetail(order.id);
             const items = (detail.items || []).filter((item: any) => item.product?.id || item.productId);
             if (!items.length) throw new Error('This order has no products to reorder.');
+            if (items.some((item: any) => !isGattaniBrand(item.product?.brand))) {
+                throw new Error('Some finishes from this order are no longer available to reorder. Contact us for Gattani alternatives.');
+            }
             items.forEach((item: any) => addToCart({
                 productId: item.product?.id || item.productId,
                 name: item.product?.name || 'Laminate',

@@ -48,6 +48,13 @@
 .store-mobile-nav nav a { border-bottom: 1px solid #ddcbb9; font: 600 1.25rem/1.2 var(--font-heading); padding: .7rem 0; }
 .store-mobile-nav nav a:hover, .store-mobile-nav nav a[aria-current] { color: var(--store-wine); }
 .store-mobile-nav .store-quote { width: 100%; }
+.store-header--gattani { background: #f3ebe4; color: #0e1820; border-bottom-color: #b69b72; }
+.store-header--gattani .store-header-row { max-width: none; padding-inline: max(var(--store-gutter), 3.1vw); }
+.store-gattani-wordmark { font: 600 clamp(2.1rem, 2.95vw, 3rem)/1 var(--font-heading); letter-spacing: -.035em; }
+.store-header--gattani .store-nav > ul > li > :is(a, button), .store-header--gattani .store-actions .store-quote { font: 600 clamp(1.0625rem, 1.4vw, 1.35rem)/1 var(--font-heading); text-transform: none; letter-spacing: 0; }
+.store-header--gattani .store-actions .store-quote { border: 0; min-height: 44px; padding-inline: .55rem 0; color: inherit; }
+.store-header--gattani .store-actions .store-quote:hover { background: none; color: var(--store-wine); }
+.store-header--gattani .store-brand-menu { background: #f3ebe4; }
 @media (max-width: 1060px) {
     .store-header-row { display: flex; justify-content: space-between; }
     .store-nav, .store-actions .store-quote-wrap { display: none; }

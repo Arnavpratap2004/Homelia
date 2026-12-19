@@ -67,7 +67,7 @@ export default function RockstarPage() {
         let cancelled = false;
         productsApi.list({ brand: 'ROCKSTAR', limit: 100 }).then(response => {
             if (cancelled || !response.success) return;
-            const live = storefrontProducts(response.data).filter(product => product.brand === 'rockstar');
+            const live = storefrontProducts(response.data, 'rockstar');
             if (!live.length) return;
             const bySku = new Map(live.map(product => [product.sku, product]));
             const matches = featuredSeed.flatMap(({ sku }) => {

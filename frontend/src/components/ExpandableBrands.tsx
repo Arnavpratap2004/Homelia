@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { brands } from '../data/products';
+import { retiredBrands as brands } from '../data/products';
 import './ExpandableBrands.css';
 
 interface ExpandableBrandsProps {

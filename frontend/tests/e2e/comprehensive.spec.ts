@@ -16,7 +16,7 @@ test.describe('Homelia Final Comprehensive Suite', () => {
     });
 
     // Mock: Featured Products
-    await page.route('**/api/products/featured', async route => {
+    await page.route('**/api/products?*', async route => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -26,7 +26,7 @@ test.describe('Homelia Final Comprehensive Suite', () => {
             id: MOCK_UUID, 
             name: 'Testing Laminate', 
             productCode: 'E2E-101',
-            brand: 'DURIAN',
+            brand: 'GATTANI',
             price: '5000',
             moq: 10,
             stockQuantity: 50,

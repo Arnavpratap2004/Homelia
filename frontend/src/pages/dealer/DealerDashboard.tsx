@@ -22,7 +22,9 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { authApi, quotesApi, productsApi, ordersApi, creditApi } from '../../api';
 import { formatAddress } from '../../data/invoice';
+import { gattani } from '../../data/gattani';
 import { formatPrice } from '../../data/products';
+import { storefrontProducts } from '../../data/storefront';
 import { editorialImage } from '../../data/storefront';
 import { ConvertQuoteDialog, Drawer, PortalShell, initialDeliveryAddress, type DeliveryAddress, Status, Toast, formatDate, toList, useToast, type PortalNavItem } from '../../components/portal/PortalShell';
 import './DealerDashboard.css';
@@ -157,8 +159,8 @@ const DealerDashboard = () => {
 
     const fetchProducts = async () => {
         try {
-            const response = await productsApi.list({ limit: 50 });
-            if (response.success) setProducts(toList(response.data).map((p: any) => ({ id: p.id, name: p.name, sku: p.productCode || '' })));
+            const response = await productsApi.list({ brand: gattani.apiBrand, limit: 50 });
+            if (response.success) setProducts(storefrontProducts(response.data).map(({ id, name, sku }) => ({ id, name, sku })));
         } catch (error) {
             console.error('Error fetching products:', error);
         }
@@ -244,12 +246,11 @@ const DealerDashboard = () => {
         setIsSubmittingQuote(true);
         try {
             const product = products.find(p => p.id === quoteForm.productId);
-            const name = product?.name.toLowerCase() || '';
-            const brand = name.includes('durian') ? 'durian' : name.includes('rockstar') ? 'rockstar' : '';
+            if (!product) throw new Error('Select an available Gattani product.');
             const timeline = TIMELINES.find(t => t.value === quoteForm.timeline)?.value || '';
             const response = await quotesApi.create({
                 items: [{ productId: quoteForm.productId, requestedQty: Number(quoteForm.quantity) }],
-                notes: `Brand: ${brand}\nTimeline: ${timeline}\nNotes: ${quoteForm.notes}`,
+                notes: `Brand: ${gattani.name}\nTimeline: ${timeline}\nNotes: ${quoteForm.notes}`,
             });
             if (response.success) {
                 setPanel(null);

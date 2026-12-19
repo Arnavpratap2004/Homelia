@@ -29,7 +29,7 @@ const FAQ = () => {
         {
             category: 'orders',
             question: 'Where can I buy laminates and sunmica in Patna?',
-            answer: 'Visit the Homelia showroom near RPS More, Patna, Bihar 801503, Monday to Saturday from 9 AM to 7 PM, or call +91 98352 68202. We are an authorized distributor of Durian and Rockstar laminates, so you can see full sheets and samples before you buy.'
+            answer: 'Visit the Homelia showroom near RPS More, Patna, Bihar 801503, Monday to Saturday from 9 AM to 7 PM, or call +91 98352 68202. Ask about Gattani laminate sheets and samples so you can see the finish before you buy.'
         },
         {
             category: 'products',
@@ -68,8 +68,8 @@ const FAQ = () => {
         },
         {
             category: 'products',
-            question: 'What laminate brands do you offer?',
-            answer: 'We are authorized distributors of Durian Laminates and Rockstar Laminates. Both brands offer a wide range of decorative, compact, exterior, fire-retardant, and anti-bacterial laminates.'
+            question: 'Which laminate brand do you offer?',
+            answer: 'Homelia offers Gattani Laminates. Explore woodgrain, matte and gloss finishes, or request the latest catalogue to check specific designs and availability.'
         },
         {
             category: 'products',

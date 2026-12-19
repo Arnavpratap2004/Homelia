@@ -29,7 +29,7 @@ export default function DurianPage() {
         let cancelled = false;
         productsApi.list({ brand: 'DURIAN', limit: 100 }).then(response => {
             if (cancelled || !response.success) return;
-            const live = storefrontProducts(response.data).filter(product => product.brand === 'durian');
+            const live = storefrontProducts(response.data, 'durian');
             if (!live.length) return;
             const bySku = new Map(live.map(product => [product.sku, product]));
             const matched = featuredSeed.flatMap(({ sku }) => {

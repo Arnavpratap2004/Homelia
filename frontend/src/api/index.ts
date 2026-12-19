@@ -252,6 +252,7 @@ export const productsApi = {
         brand?: string;
         category?: string;
         search?: string;
+        featured?: boolean;
     }): Promise<ApiResponse<unknown>> {
         const searchParams = new URLSearchParams();
         if (params) {

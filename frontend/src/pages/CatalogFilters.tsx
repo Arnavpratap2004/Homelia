@@ -8,7 +8,7 @@ export const catalogFinishes = [
     { value: 'textured', label: 'Textured' }, { value: 'silk', label: 'Silk' }, { value: 'glossy', label: 'Glossy' },
     { value: 'metallic', label: 'Metallic' },
 ];
-export const catalogBrandName = (brand: string) => brand === 'durian' ? 'Durian' : 'Rockstar';
+export const catalogBrandName = (id: string) => brands.find(brand => brand.id === id)?.name ?? id;
 
 export interface CatalogFilterState {
     category: string;
@@ -16,16 +16,14 @@ export interface CatalogFilterState {
     finishes: string[];
     mood: string;
     texture: string;
-    durianCollection: string;
-    rockstarCollection: string;
 }
 
-const clearFilters: CatalogFilterState = { category: '', brands: [], finishes: [], mood: '', texture: '', durianCollection: '', rockstarCollection: '' };
+const clearFilters: CatalogFilterState = { category: '', brands: [], finishes: [], mood: '', texture: '' };
 const toggle = (values: string[], value: string) => values.includes(value) ? values.filter(item => item !== value) : [...values, value];
 
 export default function CatalogFilters({ current, linkedFilters, showMetallic, onClose, onApply }: {
     current: CatalogFilterState;
-    linkedFilters: { key: 'texture' | 'durianCollection' | 'rockstarCollection'; label: string }[];
+    linkedFilters: { key: 'texture'; label: string }[];
     showMetallic: boolean;
     onClose: () => void;
     onApply: (draft: CatalogFilterState) => void;
@@ -47,9 +45,7 @@ export default function CatalogFilters({ current, linkedFilters, showMetallic, o
         };
     }, []);
 
-    const linked = linkedFilters.filter(filter => draft[filter.key] && (filter.key === 'texture' || (
-        draft.brands.length === 1 && filter.key === `${draft.brands[0]}Collection`
-    )));
+    const linked = linkedFilters.filter(filter => draft[filter.key]);
 
     return (
         <dialog ref={ref} className="catalog-filter-dialog" aria-labelledby="catalog-filter-title"

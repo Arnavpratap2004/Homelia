@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 const tokens = { accessToken: 'test-access', refreshToken: 'test-refresh' };
 const business = { id: 'b2b-1', name: 'Test B2B Client', email: 'b2b@homelia.in', phone: '+91 98765 43212', companyName: 'BuildRight Constructions', role: 'B2B_CUSTOMER', isVerified: true };
 const dealer = { ...business, id: 'dealer-1', name: 'Test Dealer', email: 'dealer@homelia.in', role: 'DEALER' };
-const product = { id: 'p1', name: 'Durian American Walnut', productCode: 'DU-1001', colors: ['#5b3a24'], images: [] };
+const product = { id: 'p1', name: 'Test Walnut', productCode: 'GAT-1001', brand: 'GATTANI', colors: ['#5b3a24'], images: [] };
 const order = { id: 'o1', orderNumber: 'ORD-2024-0123', createdAt: '2024-12-20T10:00:00Z', status: 'DELIVERED', paymentStatus: 'PAID', totalAmount: 145000, subtotal: 122881.36, taxAmount: 22118.64, items: [{ id: 'oi1', product, quantity: 50, unitPrice: 2457.63, totalPrice: 145000 }] };
 
 async function signInAsBusiness(page: Page) {
@@ -48,7 +48,7 @@ test('business dashboard lists orders, opens details and reorders into the cart'
 
     await page.getByRole('button', { name: 'View details for ORD-2024-0123' }).click();
     const drawer = page.getByRole('dialog', { name: 'Order ORD-2024-0123' });
-    await expect(drawer.getByText('Durian American Walnut')).toBeVisible();
+    await expect(drawer.getByText('Test Walnut')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
 

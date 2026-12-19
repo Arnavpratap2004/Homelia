@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-const product = 'American Walnut Classic (DUR-WG-001)';
-const quotePath = `/request-quote?${new URLSearchParams({ brand: 'durian', product })}`;
+const product = 'American Walnut Classic (GAT-WG-001)';
+const quotePath = `/request-quote?${new URLSearchParams({ brand: 'gattani', product })}`;
 
 test('quote preserves the prefilled project and contact details, retries and shows a receipt', async ({ page }) => {
     const requests: Record<string, string>[] = [];
@@ -11,12 +11,11 @@ test('quote preserves the prefilled project and contact details, retries and sho
     });
     await page.goto(quotePath);
     await expect(page.getByRole('heading', { level: 1, name: 'Request a project quote.' })).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: 'Durian' })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Gattani' })).toBeChecked();
     const products = page.getByLabel('Products or finishes');
     await expect(products).toHaveValue(product);
     const cover = page.locator('.rq-cover img');
     await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-    await page.getByRole('checkbox', { name: 'Rockstar' }).check();
     const quantity = page.getByRole('spinbutton', { name: /Estimated quantity/ });
     await quantity.fill('0');
     const next = page.getByRole('button', { name: 'Continue to contact details' });
@@ -29,7 +28,7 @@ test('quote preserves the prefilled project and contact details, retries and sho
     await next.click();
     await expect(page.getByRole('heading', { name: 'Where should we send your quote?' })).toBeFocused();
     const summary = page.getByRole('region', { name: 'Your project' });
-    for (const entry of ['American Walnut Classic', 'DUR-WG-001', 'Durian & Rockstar', '60 sheets', 'Within a month']) {
+    for (const entry of ['American Walnut Classic', 'GAT-WG-001', 'Gattani', '60 sheets', 'Within a month']) {
         await expect(summary.getByText(entry, { exact: true })).toBeVisible();
     }
 
@@ -44,7 +43,7 @@ test('quote preserves the prefilled project and contact details, retries and sho
     await page.getByLabel('City *', { exact: true }).fill('Patna');
     await summary.getByRole('button', { name: 'Edit project details' }).click();
     await expect(page.getByLabel('Project notes', { exact: true })).toHaveValue('Please price delivery to Patna.');
-    await expect(page.getByRole('checkbox', { name: 'Rockstar' })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Gattani' })).toBeChecked();
     await quantity.fill('75');
     await next.click();
     await expect(page.getByLabel('Contact name')).toHaveValue('Sample Buyer');
@@ -54,7 +53,7 @@ test('quote preserves the prefilled project and contact details, retries and sho
     await submit.click();
     await expect(page.getByRole('heading', { name: 'Quote request received.' })).toBeFocused();
     expect(requests).toHaveLength(2);
-    expect(requests[1]).toMatchObject({ company_name: 'Test Studio', preferred_brand: 'both', products_of_interest: product, estimated_quantity: '75', timeline: '1-month', additional_notes: 'Please price delivery to Patna.', city: 'Patna', replyto: 'buyer@example.com' });
+    expect(requests[1]).toMatchObject({ company_name: 'Test Studio', preferred_brand: 'gattani', products_of_interest: product, estimated_quantity: '75', timeline: '1-month', additional_notes: 'Please price delivery to Patna.', city: 'Patna', replyto: 'buyer@example.com' });
     await expect(page.getByText(requests[1].reference_id, { exact: true })).toBeVisible();
     await expect(page.getByText('75 sheets · Within a month', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Explore more laminates' })).toHaveAttribute('href', '/catalog');
@@ -64,8 +63,7 @@ test('quote form fits a narrow viewport and does not require a brand preference'
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto('/request-quote');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-    await expect(page.getByRole('checkbox', { name: 'Durian' })).not.toBeChecked();
-    await expect(page.getByRole('checkbox', { name: 'Rockstar' })).not.toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Gattani' })).not.toBeChecked();
     await expect(page.getByRole('link', { name: /Talk to our Patna team/ })).toHaveAttribute('href', 'tel:+919835268202');
     await page.getByRole('button', { name: 'Continue to contact details' }).click();
     await expect(page.getByRole('region', { name: 'Your project' }).getByText('No preference')).toBeVisible();

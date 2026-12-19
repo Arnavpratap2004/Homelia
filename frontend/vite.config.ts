@@ -4,6 +4,49 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { pageMeta, publicPaths, sitemapXml, withHead } from './src/data/seo'
 
+// Keep the retired brand assets in the repo without serving them from the storefront.
+const retiredPublicEntries = ['durian', 'rockstar'].flatMap(brand => [
+    `${brand}-logo.png`,
+    `catalogues/${brand}-catalogue`,
+    `catalogues/${brand}-catalogue.pdf`,
+    `editorial/${brand}`,
+    `editorial/${brand}-mark.webp`,
+    `editorial/${brand}-sheets.webp`,
+]);
+const isRetiredPublicAsset = (name: string) => retiredPublicEntries.some(entry => name === entry || name.startsWith(`${entry}/`));
+
+function storefrontAssets(): Plugin {
+    let outDir = '';
+    let publicDir = '';
+    return {
+        name: 'homelia-storefront-assets',
+        configResolved(config) {
+            if (config.command === 'build') {
+                publicDir = config.publicDir;
+                outDir = path.resolve(config.root, config.build.outDir);
+            }
+        },
+        configureServer(server) {
+            server.middlewares.use((req, res, next) => {
+                const name = (req.url ?? '').split('?')[0].replace(/^\/+/, '').replace(/^public\//, '').toLowerCase();
+                if (!isRetiredPublicAsset(name)) return next();
+                res.statusCode = 404;
+                res.end('Not found');
+            });
+        },
+        closeBundle() {
+            if (!publicDir || !outDir || !fs.existsSync(outDir)) return;
+            for (const entry of retiredPublicEntries) {
+                fs.rmSync(path.join(outDir, entry), { recursive: true, force: true });
+            }
+            fs.cpSync(publicDir, outDir, {
+                recursive: true,
+                filter: source => !isRetiredPublicAsset(path.relative(publicDir, source).split(path.sep).join('/')),
+            });
+        },
+    };
+}
+
 // After the build, write one HTML file per public page with its own title, description,
 // canonical link and structured data, plus sitemap.xml. The app still boots from the same
 // script, so each file behaves exactly like index.html in the browser.
@@ -29,7 +72,7 @@ function pageHtml(): Plugin {
 }
 
 export default defineConfig({
-    plugins: [react(), pageHtml()],
+    plugins: [react(), storefrontAssets(), pageHtml()],
     resolve: {
         alias: [
             { find: '@', replacement: path.resolve(import.meta.dirname, './src') },
@@ -42,6 +85,7 @@ export default defineConfig({
         allowedHosts: true,
     },
     build: {
+        copyPublicDir: false, // storefrontAssets copies only public storefront files.
         rolldownOptions: {
             output: {
                 codeSplitting: {

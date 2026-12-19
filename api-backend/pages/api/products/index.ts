@@ -9,7 +9,7 @@ import { Prisma } from '@prisma/client';
 const listQuerySchema = z.object({
   page: z.coerce.number().optional(),
   limit: z.coerce.number().optional(),
-  brand: z.enum(['DURIAN', 'ROCKSTAR']).optional(),
+  brand: z.enum(['DURIAN', 'ROCKSTAR', 'GATTANI']).optional(),
   category: z.enum(['DECORATIVE', 'COMPACT', 'EXTERIOR', 'FIRE_RETARDANT', 'ANTI_BACTERIAL']).optional(),
   finish: z.enum(['MATTE', 'GLOSSY', 'SUEDE', 'TEXTURED', 'HIGH_GLOSS', 'SILK', 'METALLIC']).optional(),
   collection: z.string().max(100).optional(),
@@ -27,7 +27,7 @@ const listQuerySchema = z.object({
 const createProductSchema = z.object({
   name: z.string().min(2),
   productCode: z.string().min(3),
-  brand: z.enum(['DURIAN', 'ROCKSTAR']),
+  brand: z.enum(['DURIAN', 'ROCKSTAR', 'GATTANI']),
   category: z.enum(['DECORATIVE', 'COMPACT', 'EXTERIOR', 'FIRE_RETARDANT', 'ANTI_BACTERIAL']),
   collection: z.string().optional(),
   finish: z.enum(['MATTE', 'GLOSSY', 'SUEDE', 'TEXTURED', 'HIGH_GLOSS', 'SILK', 'METALLIC']),
