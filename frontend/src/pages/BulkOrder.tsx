@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, Mail, MapPin, Phone } from 'lucide-react';
 import { sendInquiry } from '../api/inquiries';
 import { brands, categories } from '../data/products';
+import { BUSINESS } from '../data/seo';
 import './BulkOrder.css';
 
 const salesPhone = '+91 98352 68202';
@@ -293,7 +294,7 @@ function BulkOrder() {
                             <address>
                                 <a href={salesTel}><Phone size={19} /> {salesPhone}</a>
                                 <a href={`mailto:${salesEmail}`}><Mail size={19} /> {salesEmail}</a>
-                                <a href="https://maps.google.com/?q=RPS+More+Patna+Bihar" target="_blank" rel="noopener noreferrer"><MapPin size={20} /> Near RPS More, Patna, Bihar</a>
+                                <a href={BUSINESS.mapUrl} target="_blank" rel="noopener noreferrer"><MapPin size={20} /> Near RPS More, Patna, Bihar</a>
                             </address>
                         </div>
                     </div>

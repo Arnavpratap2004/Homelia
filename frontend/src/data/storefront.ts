@@ -87,6 +87,9 @@ export function canOrder(product: Product): boolean {
     return product.inStock && product.price !== null && product.price > 0;
 }
 
+/** "1 sheet", "10 sheets" */
+export const sheetCount = (count: number) => `${count} ${count === 1 ? 'sheet' : 'sheets'}`;
+
 export function cartEntry(product: Product, quantity = product.moq) {
     return {
         productId: product.id, sku: product.sku, name: product.name,

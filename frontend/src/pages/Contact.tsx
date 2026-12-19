@@ -1,13 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowDown, ArrowRight, ArrowUpRight, CheckCircle2, Clock, Mail, MapPin, Phone } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowRight, ArrowUpRight, CheckCircle2, Clock, Mail, MapPin, Phone, Star } from 'lucide-react';
 import { sendInquiry } from '../api/inquiries';
 import { gattaniCataloguePath } from '../data/gattani';
+import { BUSINESS } from '../data/seo';
 import './Contact.css';
 
 const phone = '+91 98352 68202';
 const email = 'prabhatkumarbxr@gmail.com';
-const directions = 'https://maps.google.com/?q=RPS+More+Patna+Bihar+801503';
+const directions = BUSINESS.mapUrl;
 const shortcuts = [
     ['Request a quote', '/request-quote'], ['Order samples', '/sample-order'],
     ['Browse catalogue', '/catalog'], ['FAQs', '/faq'],
@@ -103,7 +104,10 @@ export default function Contact() {
                     <h2 id="visit-patna" tabIndex={-1}>Visit us in <em>Patna</em></h2>
                     <div className="reach-visit-detail"><MapPin aria-hidden="true" /><address>Near RPS More<br />Patna, Bihar 801503</address></div>
                     <div className="reach-visit-detail"><Clock aria-hidden="true" /><dl aria-label="Showroom hours"><div><dt>Monday–Saturday</dt><dd>9:00 AM–7:00 PM</dd></div><div><dt>Sunday</dt><dd>Closed</dd></div></dl></div>
-                    <a className="reach-button" href={directions} target="_blank" rel="noopener noreferrer">Get directions <ArrowUpRight size={18} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
+                    <div className="reach-visit-actions">
+                        <a className="reach-button" href={directions} target="_blank" rel="noopener noreferrer">Get directions <ArrowUpRight size={18} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
+                        <a className="reach-button reach-button-outline" href={BUSINESS.reviewUrl} target="_blank" rel="noopener noreferrer">Review us on Google <Star size={18} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
+                    </div>
                 </div>
                 <img src="/editorial/contact/patna-samples.webp" width="852" height="414" alt="Showroom shelves lined with laminate finishes" decoding="async" loading="lazy" />
             </section>

@@ -58,7 +58,7 @@ function Home() {
                         <div className="home-hero-copy">
                             <p className="home-eyebrow">Decorative laminates</p>
                             <h1 id="home-hero-title">Crafted for<br /><em>quiet living.</em></h1>
-                            <p className="home-scene-description">Discover woodgrains, stone textures<br className="hero-break" /> and soft mattes for your home.</p>
+                            <p className="home-hero-subheading">Premium laminates, Sunmica, plywood and complete interior solutions in Patna. Authorised distributor of Durian and Rockstar Laminates.</p>
                             <div className="home-actions">
                                 <Link to="/catalog" className="home-primary">Explore laminates <ArrowRight size={18} /></Link>
                                 <Link to={catalogueRequestPath} className="editorial-link">Request catalogue</Link>

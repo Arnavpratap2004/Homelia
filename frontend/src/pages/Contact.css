@@ -53,7 +53,9 @@
 .reach-visit-detail dl > div { display: flex; flex-wrap: wrap; gap: 0 1rem; }
 .reach-visit-detail dl > div + div { margin-top: .25rem; }
 .reach-visit-detail dt { font-weight: 600; min-width: 10rem; }
-.reach-visit .reach-button { margin-top: .5rem; }
+.reach-visit-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
+.reach-page .reach-button-outline { color: var(--reach-red); background: transparent; border-color: var(--reach-red); }
+.reach-page .reach-button-outline:hover:not(:disabled) { color: var(--store-paper); background: var(--reach-red); }
 .reach-visit img { width: 100%; min-height: 240px; height: auto; object-fit: cover; aspect-ratio: 852 / 414; background: #b09379; }
 .reach-shortcuts { padding-bottom: clamp(1.5rem, 3vw, 2.5rem); }
 .reach-shortcuts ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem clamp(1rem, 3vw, 2.5rem); }

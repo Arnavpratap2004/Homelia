@@ -12,7 +12,8 @@ test('contact page links to Patna visit information and shop shortcuts on deskto
     const visit = page.getByRole('region', { name: 'Visit us in Patna' });
     await expect(visit.getByRole('heading')).toBeInViewport();
     await expect(visit.getByText('Monday–Saturday')).toBeVisible();
-    await expect(visit.getByRole('link', { name: /Get directions/ })).toHaveAttribute('href', /RPS\+More\+Patna/);
+    await expect(visit.getByRole('link', { name: /Get directions/ })).toHaveAttribute('href', 'https://maps.app.goo.gl/4cpma6sbt2fWT4HfA');
+    await expect(visit.getByRole('link', { name: /Review us on Google/ })).toHaveAttribute('href', 'https://g.page/r/CeV3dMqPqYzfEBM/review');
     const shortcuts = page.getByRole('navigation', { name: 'Contact quick links' });
     await expect(shortcuts.getByRole('link', { name: 'Browse catalogue' })).toHaveAttribute('href', '/catalog');
     await page.setViewportSize({ width: 320, height: 740 });

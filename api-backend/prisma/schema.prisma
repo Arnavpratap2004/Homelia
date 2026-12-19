@@ -80,7 +80,7 @@ model Product {
 
   hsnCode          String    @default("4823")
   gstRate          Decimal   @default(18) @db.Decimal(5, 2)
-  moq              Int       @default(10)
+  moq              Int       @default(1)
   stockQuantity    Int       @default(0)
 
   images           String[]

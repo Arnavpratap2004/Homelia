@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
-import { ArrowRight, CreditCard, FileText, Mail, MapPin, Phone, Shield, Truck } from 'lucide-react';
+import { ArrowRight, CreditCard, FileText, Mail, MapPin, Phone, Shield, Star, Truck } from 'lucide-react';
 import { sendInquiry } from '../../api/inquiries';
 import { gattani, gattaniApplications } from '../../data/gattani';
+import { BUSINESS } from '../../data/seo';
 import { catalogueRequestPath, editorialImage } from '../../data/storefront';
 import './Footer.css';
 
@@ -58,7 +59,8 @@ function Footer() {
                         <address>
                             <a href="tel:+919835268202"><Phone size={20} /> +91 98352 68202</a>
                             <a href="mailto:prabhatkumarbxr@gmail.com"><Mail size={20} /> prabhatkumarbxr@gmail.com</a>
-                            <a href="https://maps.google.com/?q=RPS+More+Patna+Bihar" target="_blank" rel="noopener noreferrer"><MapPin size={21} /> Near RPS More, Patna, Bihar 801503</a>
+                            <a href={BUSINESS.mapUrl} target="_blank" rel="noopener noreferrer"><MapPin size={21} /> Near RPS More, Patna, Bihar 801503</a>
+                            <a href={BUSINESS.reviewUrl} target="_blank" rel="noopener noreferrer"><Star size={20} /> Review us on Google</a>
                         </address>
                     </div>
                     <nav aria-labelledby="footer-explore"><h2 id="footer-explore">Explore</h2><ul>{explore.map(([label, to]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul></nav>
